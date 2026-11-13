@@ -1,4 +1,4 @@
-# assessment-automations
+# assessment-automations-backend
 
 Dashboard-driven follow-up for the WhatsApp groups created by the `Automations`
 (Periskope) service.
