@@ -17,6 +17,7 @@ export type PreviewBody =
   | { kind: "CS_ASSESSMENT"; deadline: string }
   | { kind: "PROTOTYPING_ASSESSMENT"; deadline: string }
   | { kind: "SCHEDULE_MEETING"; host: string }
+  | { kind: "INTRODUCE_SRM"; srm: string }
 
 export function formatMessageDate(iso: string): string {
   const d = new Date(iso)

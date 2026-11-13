@@ -236,7 +236,8 @@ export type ActionInput =
   | { kind: 'ADD_MENTOR'; mentor: string; variant?: string }
   | { kind: 'CS_ASSESSMENT'; deadline: string }
   | { kind: 'PROTOTYPING_ASSESSMENT'; deadline: string }
-  | { kind: 'SCHEDULE_MEETING'; host: string };
+  | { kind: 'SCHEDULE_MEETING'; host: string }
+  | { kind: 'INTRODUCE_SRM'; srm: string };
 
 export interface PerformInput {
   case: GroupCase;
@@ -281,7 +282,30 @@ function describe(action: ActionInput): string {
       return `Send Prototyping assessment, deadline ${action.deadline}`;
     case 'SCHEDULE_MEETING':
       return `Schedule a meeting with ${action.host}`;
+    case 'INTRODUCE_SRM':
+      return `Introduce SRM: ${action.srm}`;
   }
+}
+
+/**
+ * The SRM named, with a contact number to give the family. Case-insensitive
+ * on the name; refuses an unknown SRM or one whose phone isn't configured,
+ * rather than sending an introduction with a blank number.
+ */
+function findSrm(name: string): { name: string; phone: string } {
+  const wanted = name.trim().toLowerCase();
+  const srm = config.srm.people.find((s) => s.name.toLowerCase() === wanted);
+  if (!srm) {
+    throw new Rejected(`No SRM named “${name}”.`, {
+      available: config.srm.people.map((s) => s.name),
+    });
+  }
+  if (!srm.phone) {
+    throw new Rejected(
+      `${srm.name}'s contact number isn't configured -- set ${srm.env} on the backend.`
+    );
+  }
+  return { name: srm.name, phone: srm.phone };
 }
 
 /**
@@ -396,6 +420,8 @@ export function renderPreview(
       }
       return templates.bookingInvite(match.best!.item, groupCase.studentEmail);
     }
+    case 'INTRODUCE_SRM':
+      return templates.srmIntroduction(findSrm(action.srm));
   }
 }
 
@@ -414,6 +440,8 @@ function execute(groupCase: GroupCase, action: ActionInput): Promise<Executed> {
       return sendAssessment(groupCase, action, 'prototyping');
     case 'SCHEDULE_MEETING':
       return scheduleMeeting(groupCase, action);
+    case 'INTRODUCE_SRM':
+      return introduceSrm(groupCase, action);
   }
 }
 
@@ -794,6 +822,32 @@ async function scheduleMeeting(
   const updated = await advance(groupCase);
 
   return { updated, detail: { host: host.name } };
+}
+
+/**
+ * The SRM's introduction.
+ *
+ * Only ever sent once the family is in the group: introducing someone to an
+ * empty chat is the one thing this must not do. The dashboard queues it while
+ * the case is AWAITING_JOIN and the queue runner only opens after the
+ * welcome; this refusal is the backstop for any other caller.
+ *
+ * Deliberately does not advance the stage -- an SRM introduction is not an
+ * assessment, and must not start the mentor-matching nudges.
+ */
+async function introduceSrm(
+  groupCase: GroupCase,
+  action: Extract<ActionInput, { kind: 'INTRODUCE_SRM' }>
+): Promise<Executed> {
+  if (groupCase.stage === 'AWAITING_JOIN') {
+    throw new Rejected(
+      `${groupCase.groupName} has no participants yet -- queue the SRM introduction ` +
+        'and it will go out once the family joins.'
+    );
+  }
+  const srm = findSrm(action.srm);
+  await periskope.sendMessage(groupCase.chatId, templates.srmIntroduction(srm));
+  return { updated: groupCase, detail: { srm: srm.name } };
 }
 
 /**

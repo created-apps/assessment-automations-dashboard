@@ -53,6 +53,7 @@ export type ActionKind =
   | "CS_ASSESSMENT"
   | "PROTOTYPING_ASSESSMENT"
   | "SCHEDULE_MEETING"
+  | "INTRODUCE_SRM"
 
 export interface CaseAction {
   id: string
@@ -106,6 +107,9 @@ export interface ProjectSetup {
   cosmic_project_id: string | null
   last_error: string | null
 }
+
+/** Mirrors the backend's config.srm.people. Each one's phone lives in its env. */
+export type Srm = "Riya" | "Rashi"
 
 export type MeetingHost =
   | "Aashna Saraf"

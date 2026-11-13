@@ -42,6 +42,10 @@ const bodySchema = z.intersection(
       kind: z.literal("SCHEDULE_MEETING"),
       host: z.string().trim().min(1),
     }),
+    z.object({
+      kind: z.literal("INTRODUCE_SRM"),
+      srm: z.string().trim().min(1),
+    }),
   ]),
   z.object({ idempotency_key: z.string().trim().min(1).max(200).optional() }),
 )

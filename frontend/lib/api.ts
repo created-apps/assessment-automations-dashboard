@@ -3,6 +3,7 @@ import type {
   CaseSummary,
   GroupCase,
   MeetingHost,
+  Srm,
   Mentor,
   ProjectSetup,
   QueuedAction,
@@ -227,6 +228,18 @@ export function scheduleMeeting(
   })
 }
 
+export function introduceSrm(
+  caseId: string,
+  srm: Srm,
+  _actor?: string,
+): Promise<ActionResult> {
+  return send(caseId, {
+    kind: "INTRODUCE_SRM",
+    srm,
+    idempotency_key: idempotencyKey(caseId, ["INTRODUCE_SRM", srm]),
+  })
+}
+
 export function addMentor(
   caseId: string,
   mentorName: string,
@@ -330,6 +343,7 @@ export type QueueBody =
   | { kind: "CS_ASSESSMENT"; deadline_days: number }
   | { kind: "PROTOTYPING_ASSESSMENT"; deadline_days: number }
   | { kind: "SCHEDULE_MEETING"; host: string }
+  | { kind: "INTRODUCE_SRM"; srm: string }
 
 export function getQueue(caseId: string): Promise<QueuedAction[]> {
   return request<QueuedAction[]>(`/api/cases/${encodeURIComponent(caseId)}/queue`)

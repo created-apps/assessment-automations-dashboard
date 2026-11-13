@@ -165,6 +165,7 @@ export type ActionBody =
   | { kind: "CS_ASSESSMENT"; deadline: string }
   | { kind: "PROTOTYPING_ASSESSMENT"; deadline: string }
   | { kind: "SCHEDULE_MEETING"; host: string }
+  | { kind: "INTRODUCE_SRM"; srm: string }
 
 export interface ActionResult {
   case: GroupCase
@@ -270,6 +271,7 @@ export type QueueBody =
   | { kind: "CS_ASSESSMENT"; deadline_days: number; actor?: string }
   | { kind: "PROTOTYPING_ASSESSMENT"; deadline_days: number; actor?: string }
   | { kind: "SCHEDULE_MEETING"; host: string; actor?: string }
+  | { kind: "INTRODUCE_SRM"; srm: string; actor?: string }
 
 export function listQueue(caseId: string): Promise<QueuedAction[]> {
   return call<QueuedAction[]>(`/api/cases/${encodeURIComponent(caseId)}/queue`)

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { CalendarClock, Code2, Lightbulb, Rocket, UserPlus } from "lucide-react"
+import { CalendarClock, Code2, Headset, Lightbulb, Rocket, UserPlus } from "lucide-react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -15,11 +15,12 @@ import { AssessmentDialog } from "@/components/actions/assessment-dialog"
 import { MeetingDialog } from "@/components/actions/meeting-dialog"
 import { MentorDialog } from "@/components/actions/mentor-dialog"
 import { ProjectSetupDialog } from "@/components/actions/project-setup-dialog"
+import { SrmDialog } from "@/components/actions/srm-dialog"
 import { useCanSendActions } from "@/components/auth/auth-provider"
 import { StoppedBadge } from "@/components/stop-operations"
 import type { GroupCase, Mentor } from "@/lib/types"
 
-type ActionId = "cs" | "prototyping" | "meeting" | "mentor" | "project-setup" | null
+type ActionId = "cs" | "prototyping" | "meeting" | "mentor" | "srm" | "project-setup" | null
 
 export function ActionsBar({
   groupCase,
@@ -62,6 +63,12 @@ export function ActionsBar({
       label: "Introduce mentor",
       description: "Assign and introduce a mentor",
       icon: UserPlus,
+    },
+    {
+      id: "srm" as const,
+      label: "Introduce SRM",
+      description: "Introduce the family's SRM",
+      icon: Headset,
     },
     {
       id: "project-setup" as const,
@@ -149,6 +156,12 @@ export function ActionsBar({
         mentors={mentors}
         open={active === "mentor"}
         onOpenChange={(o) => (o ? setActive("mentor") : close())}
+        onDone={onDone}
+      />
+      <SrmDialog
+        groupCase={groupCase}
+        open={active === "srm"}
+        onOpenChange={(o) => (o ? setActive("srm") : close())}
         onDone={onDone}
       />
       <ProjectSetupDialog

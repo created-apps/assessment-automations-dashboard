@@ -76,6 +76,7 @@ export const ACTION_LABELS: Record<ActionKind, string> = {
   CS_ASSESSMENT: "Sent Computer Science assessment",
   PROTOTYPING_ASSESSMENT: "Sent Prototyping assessment",
   SCHEDULE_MEETING: "Sent booking link",
+  INTRODUCE_SRM: "Introduced SRM",
 }
 
 export const ACTION_SHORT: Record<ActionKind, string> = {
@@ -83,4 +84,5 @@ export const ACTION_SHORT: Record<ActionKind, string> = {
   CS_ASSESSMENT: "CS assessment",
   PROTOTYPING_ASSESSMENT: "Prototyping",
   SCHEDULE_MEETING: "Booking link",
+  INTRODUCE_SRM: "SRM intro",
 }

@@ -50,6 +50,20 @@ export function bookingInvite(
   return lines.join('\n');
 }
 
+/** The SRM introduces themselves to the group once the family has joined. */
+export function srmIntroduction(srm: { name: string; phone: string }): string {
+  return (
+    `Hello\n\n` +
+    `I’m ${srm.name}, your Student Relationship Manager (SRM) at CreatED. ` +
+    `I’ll be your point of contact for any program-related queries, updates, and ` +
+    `coordination throughout your journey with us.\n\n` +
+    `My contact number is ${srm.phone}.\n` +
+    `Work Timings - ${config.srm.workTimings}.\n\n` +
+    `Please feel free to reach out to me whenever you need any assistance or have ` +
+    `any questions. I’ll be happy to help.`
+  );
+}
+
 /** The mentor's introduction goes into the group as written in the directory. */
 export function mentorIntroduction(intro: string): string {
   return intro;

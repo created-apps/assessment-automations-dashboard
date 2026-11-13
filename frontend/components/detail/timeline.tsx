@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Clock,
   History,
+  Headset,
   Loader2,
   UserPlus,
 } from "lucide-react"
@@ -22,6 +23,7 @@ const KIND_ICON: Record<ActionKind, typeof UserPlus> = {
   CS_ASSESSMENT: CheckCircle2,
   PROTOTYPING_ASSESSMENT: CheckCircle2,
   SCHEDULE_MEETING: CalendarClock,
+  INTRODUCE_SRM: Headset,
 }
 
 function StatusBadge({ status }: { status: CaseAction["status"] }) {

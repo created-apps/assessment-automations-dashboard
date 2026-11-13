@@ -91,6 +91,21 @@ function bookingHosts(): { name: string; url: string }[] {
   return configured;
 }
 
+/**
+ * The Student Relationship Managers the dashboard can introduce to a group,
+ * and the contact number each one's introduction gives the family.
+ *
+ * A phone that is unset doesn't stop the service (unlike the booking links):
+ * the SRM is still offered, and introducing them is refused with a message
+ * naming the missing variable, rather than sending "My contact number is ."
+ */
+function srms(): { name: string; phone: string; env: string }[] {
+  return [
+    { name: 'Riya', env: 'SRM_RIYA_PHONE' },
+    { name: 'Rashi', env: 'SRM_RASHI_PHONE' },
+  ].map((s) => ({ ...s, phone: (process.env[s.env] ?? '').trim() }));
+}
+
 const syncUrl = optional('SYNC_SUPABASE_URL').replace(/\/+$/, '');
 const syncKey = optional('SYNC_SUPABASE_SERVICE_KEY');
 
@@ -175,6 +190,12 @@ export const config = {
 
   booking: {
     hosts: bookingHosts(),
+  },
+
+  srm: {
+    people: srms(),
+    // Printed in the introduction as-is.
+    workTimings: optional('SRM_WORK_TIMINGS') || '12:00 to 8:00 pm',
   },
 
   curriculum: {

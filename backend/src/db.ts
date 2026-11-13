@@ -75,7 +75,8 @@ export type ActionKind =
   | 'ADD_MENTOR'
   | 'CS_ASSESSMENT'
   | 'PROTOTYPING_ASSESSMENT'
-  | 'SCHEDULE_MEETING';
+  | 'SCHEDULE_MEETING'
+  | 'INTRODUCE_SRM';
 
 export type ActionStatus = 'PENDING' | 'OK' | 'FAILED';
 

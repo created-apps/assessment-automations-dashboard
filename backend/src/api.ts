@@ -613,6 +613,10 @@ const queueItemSchema = z.discriminatedUnion('kind', [
     kind: z.literal('SCHEDULE_MEETING'),
     host: z.string().trim().min(1),
   }),
+  z.object({
+    kind: z.literal('INTRODUCE_SRM'),
+    srm: z.string().trim().min(1),
+  }),
 ]);
 
 const queueSchema = z.intersection(
@@ -969,6 +973,10 @@ const actionSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('SCHEDULE_MEETING'),
     host: z.string().trim().min(1),
+  }),
+  z.object({
+    kind: z.literal('INTRODUCE_SRM'),
+    srm: z.string().trim().min(1),
   }),
 ]);
 

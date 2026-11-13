@@ -49,6 +49,7 @@ signed-in user who triggered it.
 | Computer Science assessment | Sends the CS assessment message, addressed to the student, with the chosen deadline. |
 | Prototyping assessment | Sends the prototyping assessment message. |
 | Schedule a meeting | Sends the chosen person's booking link. |
+| Introduce SRM | Sends the chosen SRM's (Riya / Rashi) introduction with their contact number (`SRM_RIYA_PHONE` / `SRM_RASHI_PHONE`) and work timings (`SRM_WORK_TIMINGS`, default 12:00 to 8:00 pm). Never sent before the family joins: on an `AWAITING_JOIN` case the dashboard queues it, and the backend refuses a direct send. Doesn't change the stage. Needs [`012_srm_introduction.sql`](sql/012_srm_introduction.sql). |
 
 Details:
 

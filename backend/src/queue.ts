@@ -57,6 +57,11 @@ function toActionInput(queued: db.QueuedAction): ActionInput {
       if (!host) throw new Error('queued SCHEDULE_MEETING has no host');
       return { kind: 'SCHEDULE_MEETING', host };
     }
+    case 'INTRODUCE_SRM': {
+      const srm = String(params.srm ?? '').trim();
+      if (!srm) throw new Error('queued INTRODUCE_SRM has no SRM name');
+      return { kind: 'INTRODUCE_SRM', srm };
+    }
     case 'CS_ASSESSMENT':
     case 'PROTOTYPING_ASSESSMENT':
       return { kind: queued.kind, deadline: deadlineFor(params) };

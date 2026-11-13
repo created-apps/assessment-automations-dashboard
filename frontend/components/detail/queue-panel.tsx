@@ -25,6 +25,8 @@ function describe(item: QueuedAction): string {
     }
     case "SCHEDULE_MEETING":
       return String(params.host ?? "")
+    case "INTRODUCE_SRM":
+      return String(params.srm ?? "")
     case "CS_ASSESSMENT":
     case "PROTOTYPING_ASSESSMENT": {
       const days = Number(params.deadline_days)
