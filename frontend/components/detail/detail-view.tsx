@@ -32,7 +32,7 @@ import {
   StopOperationsButton,
   StoppedNotice,
 } from "@/components/stop-operations"
-import { useCase, useCaseActions, useMentors } from "@/hooks/use-data"
+import { useCase, useCaseActions, useMentors, usePocOwners } from "@/hooks/use-data"
 import { formatDate, relativeTime } from "@/lib/format"
 
 export function DetailView({ id }: { id: string }) {
@@ -43,6 +43,7 @@ export function DetailView({ id }: { id: string }) {
     mutate: mutateActions,
   } = useCaseActions(id)
   const { data: mentors } = useMentors()
+  const { data: pocOwners } = usePocOwners()
 
   function refresh() {
     mutateCase()
@@ -85,6 +86,7 @@ export function DetailView({ id }: { id: string }) {
   }
 
   const meta = [
+    { icon: Hash, label: "Programme", value: groupCase.program_code },
     { icon: Briefcase, label: "Project", value: groupCase.project_name },
     { icon: Hash, label: "Source", value: groupCase.source },
     {
@@ -93,6 +95,7 @@ export function DetailView({ id }: { id: string }) {
       value: groupCase.sheet_row ? `Row ${groupCase.sheet_row}` : null,
     },
   ].filter((m) => m.value)
+  const pocOwner = pocOwners?.find((owner) => owner.id === groupCase.poc_owner_id)
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -184,6 +187,16 @@ export function DetailView({ id }: { id: string }) {
                     : "Not sent"
                 }
               />
+              <DetailRow
+                label="POC owner"
+                value={pocOwner?.name ?? (groupCase.poc_owner_id ? "Assigned" : "Not assigned")}
+              />
+              {groupCase.program_code === "RBP" ? (
+                <DetailRow
+                  label="Research mentor"
+                  value={groupCase.research_mentor_name ?? "Not assigned"}
+                />
+              ) : null}
               <DetailRow
                 label="Nudges"
                 value={

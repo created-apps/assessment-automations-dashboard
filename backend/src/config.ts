@@ -108,6 +108,9 @@ function srms(): { name: string; phone: string; env: string }[] {
 
 const syncUrl = optional('SYNC_SUPABASE_URL').replace(/\/+$/, '');
 const syncKey = optional('SYNC_SUPABASE_SERVICE_KEY');
+const cosmicBaseUrl = optional('COSMIC_BASE_URL').replace(/\/+$/, '');
+const cosmicAdminEmail = optional('COSMIC_ADMIN_EMAIL');
+const cosmicAdminPassword = optional('COSMIC_ADMIN_PASSWORD');
 
 export const config = {
   port: num('PORT', 3000),
@@ -155,6 +158,21 @@ export const config = {
     // Shared with the group-creation service; sent as a bearer token on
     // POST /group-created so the endpoint isn't open to the internet.
     secret: required('INTAKE_SHARED_SECRET'),
+  },
+
+  cosmic: {
+    baseUrl: cosmicBaseUrl,
+    adminEmail: cosmicAdminEmail,
+    adminPassword: cosmicAdminPassword,
+    configured: Boolean(cosmicBaseUrl && cosmicAdminEmail && cosmicAdminPassword),
+  },
+
+  pocAssignment: {
+    recipients: optional('POC_EMAIL').split(',').map((v) => v.trim()).filter(Boolean),
+    publicUrl: optional('ASSESSMENT_PUBLIC_URL').replace(/\/+$/, ''),
+    sendgridApiKey: optional('SENDGRID_API_KEY'),
+    fromEmail: optional('SENDGRID_FROM_EMAIL'),
+    cron: optional('POC_ASSIGNMENT_CRON') || '*/5 * * * *',
   },
 
   assessments: {

@@ -189,6 +189,13 @@ export async function runSheetSync(): Promise<SheetSyncSummary> {
       summary.mentors
     );
 
+    // Programme selection gates every downstream write. CMP has no regular
+    // project-setup lane; its title/description live on the Cosmic POC project.
+    if (!entry.programCode || entry.programCode === 'CMP') {
+      summary.skipped += 1;
+      continue;
+    }
+
     const fromSheet = sheetRow.details;
 
     // A blank title is never an edit. Sheets returns '' for an untouched cell

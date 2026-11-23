@@ -10,6 +10,8 @@ import { runQueue } from './queue';
 import { runMentorJoinCheck } from './mentor-join';
 import { runFirstClassChase } from './first-class';
 import { runAssessmentCompletions } from './assessment-completions';
+import { runPocAssignmentEmails } from './poc-assignment';
+import { runResearchMentorJoinCheck } from './research-mentor';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -181,9 +183,14 @@ export function startScheduler() {
   // student has completed the CS or Prototyping form.
   schedule('assessment completions', config.jobs.assessmentCompletionCron, runAssessmentCompletions);
 
+  // Family joined + programme known is the gate for asking who owns the case.
+  // The dashboard races this email through the same first-writer-wins column.
+  schedule('POC owner assignment email', config.pocAssignment.cron, runPocAssignmentEmails);
+
   // Every five minutes: sends the held mentor introduction to any group whose
   // mentor has since joined it.
   schedule('mentor join check', config.jobs.mentorJoinCron, runMentorJoinCheck);
+  schedule('research mentor join check', config.jobs.mentorJoinCron, runResearchMentorJoinCheck);
 
   // Every morning: asks each introduced group when they want their first
   // class, until SYNC has a meeting for it. Server time, so UTC.

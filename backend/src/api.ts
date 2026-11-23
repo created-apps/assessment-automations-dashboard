@@ -14,6 +14,9 @@ import { PeriskopeError } from './periskope';
 // import * as sheets from './sheets'; // re-enable with the sheet write-back below
 import { ensureMentorOnSync } from './mentor-sync';
 import * as sync from './sync';
+import * as cosmic from './cosmic';
+import * as pocAssignment from './poc-assignment';
+import * as researchMentor from './research-mentor';
 
 /**
  * The dashboard's API.
@@ -42,12 +45,18 @@ function toApiCase(c: db.GroupCase) {
     parent_phone: c.parentPhone,
     parent_email: c.parentEmail,
     project_name: c.projectName,
+    program_code: c.programCode,
+    poc_owner_id: c.pocOwnerId,
     source: c.source,
     sheet_row: c.sheetRow,
     invite_link: c.inviteLink,
     stage: c.stage,
     mentor_name: c.mentorName,
     mentor_intro_sent_at: iso(c.mentorIntroSentAt),
+    research_mentor_name: c.researchMentorName,
+    research_mentor_intro_sent_at: iso(c.researchMentorIntroSentAt),
+    pending_research_mentor_name: c.pendingResearchMentorName,
+    pending_research_mentor_since: iso(c.pendingResearchMentorSince),
     // The introduction that is written but not sent, and since when -- this is
     // the only place a mentor who never joined the group becomes visible.
     pending_mentor_name: c.pendingMentorName,
@@ -187,6 +196,82 @@ api.get('/mentors', (_req, res) => {
       sync_user_id: m.syncUserId ?? null,
     }))
   );
+});
+
+api.get('/poc-owners', async (_req, res) => {
+  try {
+    return res.json(await cosmic.listPocOwners());
+  } catch (err) {
+    return fail(res, err);
+  }
+});
+
+const programmeSchema = z.object({ program_code: z.enum(['PPP', 'RBP', 'CMP']) });
+
+api.put('/cases/:id/programme', async (req, res) => {
+  const parsed = programmeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Programme must be PPP, RBP, or CMP' });
+  try {
+    const found = await db.findCaseById(req.params.id);
+    if (!found) return res.status(404).json({ error: 'case not found' });
+    if (found.pocOwnerId && found.programCode !== parsed.data.program_code) {
+      return res.status(409).json({
+        error: 'The programme cannot be changed after the permanent POC assignment.',
+      });
+    }
+    const updated = await db.updateCase(found.id, { programCode: parsed.data.program_code });
+    return res.json(toApiCase(updated));
+  } catch (err) {
+    return fail(res, err);
+  }
+});
+
+const pocOwnerSchema = z.object({
+  poc_owner_id: z.string().uuid(),
+  actor: z.string().trim().min(1).optional(),
+});
+
+api.post('/cases/:id/poc-owner', async (req, res) => {
+  const parsed = pocOwnerSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'A valid poc_owner_id is required' });
+  try {
+    const result = await pocAssignment.assignPocOwner({
+      caseId: req.params.id,
+      pocOwnerId: parsed.data.poc_owner_id,
+      answeredBy: parsed.data.actor ?? 'dashboard',
+    });
+    return res.status(result.assigned ? 201 : 409).json({
+      case: toApiCase(result.case),
+      owner: result.owner,
+      assigned: result.assigned,
+      ...(result.assigned ? {} : { error: 'A POC owner was already assigned; the first entry is final.' }),
+    });
+  } catch (err) {
+    return fail(res, err);
+  }
+});
+
+const researchMentorSchema = z.object({
+  mentor: z.string().trim().min(1),
+  variant: z.string().trim().min(1).optional(),
+});
+
+api.post('/cases/:id/research-mentor', async (req, res) => {
+  const parsed = researchMentorSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'A research mentor is required' });
+  try {
+    const result = await researchMentor.assignResearchMentor({
+      caseId: req.params.id,
+      mentorName: parsed.data.mentor,
+      variant: parsed.data.variant,
+    });
+    return res.json({ case: toApiCase(result.case), held: result.held, warnings: result.warnings });
+  } catch (err) {
+    if (err instanceof researchMentor.ResearchMentorRejected) {
+      return res.status(422).json({ error: err.message });
+    }
+    return fail(res, err);
+  }
 });
 
 /**
@@ -471,6 +556,14 @@ function toApiProjectSetup(s: db.ProjectSetup) {
     drive_folder_url: s.driveFolderUrl,
     cosmic_student_id: s.cosmicStudentId,
     cosmic_project_id: s.cosmicProjectId,
+    poc_status: s.pocStatus,
+    step_poc_drive: s.stepPocDrive,
+    step_poc_drive_access: s.stepPocDriveAccess,
+    step_cosmic_poc_project: s.stepCosmicPocProject,
+    cosmic_poc_project_id: s.cosmicPocProjectId,
+    research_status: s.researchStatus,
+    step_research_drive_access: s.stepResearchDriveAccess,
+    step_cosmic_research_mentor: s.stepCosmicResearchMentor,
     last_error: s.lastError,
   };
 }
@@ -494,7 +587,7 @@ api.get('/cases/:id/project-setup', async (req, res) => {
 
 const projectSetupSchema = z.object({
   project_title: z.string().trim().min(1),
-  project_description: z.string().trim().max(4000).optional(),
+  project_description: z.string().trim().min(1).max(4000),
   curriculum_subject: z.string().trim().max(200).optional(),
   /** Signed-in dashboard user, recorded as submitted_by. */
   actor: z.string().trim().min(1).optional(),
@@ -523,6 +616,10 @@ api.post('/cases/:id/project-setup', async (req, res) => {
   try {
     const groupCase = await db.findCaseById(req.params.id);
     if (!groupCase) return res.status(404).json({ error: 'case not found' });
+    if (!groupCase.programCode) return res.status(409).json({ error: 'Choose a programme before project setup.' });
+    if (groupCase.programCode === 'CMP') {
+      return res.status(409).json({ error: 'CMP uses its POC competition project, not the regular project setup.' });
+    }
 
     const subject = (parsed.data.curriculum_subject ?? '').trim();
     const description = (parsed.data.project_description ?? '').trim();
@@ -659,6 +756,12 @@ api.post('/cases/:id/queue', async (req, res) => {
   try {
     const groupCase = await db.findCaseById(req.params.id);
     if (!groupCase) return res.status(404).json({ error: 'case not found' });
+    if (!groupCase.programCode) {
+      return res.status(409).json({ error: 'Choose a programme before queueing actions.' });
+    }
+    if (groupCase.programCode === 'CMP' && parsed.data.kind === 'ADD_MENTOR') {
+      return res.status(409).json({ error: 'CMP students do not use the regular mentor flow.' });
+    }
 
     const { actor, kind, ...params } = parsed.data;
     const queued = await db.enqueueAction(req.params.id, {

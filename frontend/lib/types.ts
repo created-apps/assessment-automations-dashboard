@@ -19,12 +19,18 @@ export interface GroupCase {
   parent_phone: string | null
   parent_email: string | null
   project_name: string | null
+  program_code: "PPP" | "RBP" | "CMP" | null
+  poc_owner_id: string | null
   source: string | null
   sheet_row: number | null
   invite_link: string | null
   stage: Stage
   mentor_name: string | null
   mentor_intro_sent_at: string | null
+  research_mentor_name: string | null
+  research_mentor_intro_sent_at: string | null
+  pending_research_mentor_name: string | null
+  pending_research_mentor_since: string | null
   /** Introduction written but not sent: the mentor isn't in the group yet. */
   pending_mentor_name: string | null
   pending_mentor_since: string | null
@@ -74,6 +80,12 @@ export interface Mentor {
   phone?: string | null
 }
 
+export interface PocOwner {
+  id: string
+  name: string
+  email: string | null
+}
+
 /**
  * Stage 5 project-setup details, entered from the dashboard and then acted on
  * by the project-setup service. The top half is what the dashboard writes; the
@@ -105,6 +117,14 @@ export interface ProjectSetup {
   drive_folder_url: string | null
   cosmic_student_id: string | null
   cosmic_project_id: string | null
+  poc_status: SetupStatus
+  step_poc_drive: SetupStepStatus
+  step_poc_drive_access: SetupStepStatus
+  step_cosmic_poc_project: SetupStepStatus
+  cosmic_poc_project_id: string | null
+  research_status: SetupStatus
+  step_research_drive_access: SetupStepStatus
+  step_cosmic_research_mentor: SetupStepStatus
   last_error: string | null
 }
 

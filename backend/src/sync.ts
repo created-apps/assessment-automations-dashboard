@@ -15,7 +15,7 @@ export function syncConfigured(): boolean {
 }
 
 async function call<T>(
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   pathname: string,
   init: { body?: unknown; prefer?: string } = {}
 ): Promise<T> {
@@ -156,6 +156,18 @@ export async function ensureMentorMembership(
     prefer: 'return=minimal',
   });
   return 'inserted';
+}
+
+/** Remove one mentor membership without touching any other participant. */
+export async function removeMentorMembership(
+  mentorUserId: string,
+  groupId: string
+): Promise<void> {
+  await call(
+    'DELETE',
+    `/user_group_memberships?user_id=eq.${encodeURIComponent(mentorUserId)}&group_id=eq.${encodeURIComponent(groupId)}&role=eq.mentor`,
+    { prefer: 'return=minimal' }
+  );
 }
 
 // ---------------------------------------------------------------------------

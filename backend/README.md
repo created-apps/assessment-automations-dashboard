@@ -138,6 +138,10 @@ Copy `.env.example` to `.env` and fill it in.
 - `DASHBOARD_API_SECRET` must match `BACKEND_API_SECRET` in the frontend.
 - `DASHBOARD_URL` is the dashboard's public URL, used to deep-link Slack nudges
   to the right group.
+- `COSMIC_*` lets the dashboard list Aashna, Dhruv and Urja by their Cosmic
+  `poc_owners.id`.
+- `POC_EMAIL` is the comma-separated owner-question recipient list;
+  `ASSESSMENT_PUBLIC_URL` and `SENDGRID_*` send its confirmation links.
 
 ### 3. Database
 
@@ -146,12 +150,10 @@ Supabase project `Automations` already uses, in `public`, and are reached over
 the REST API with the service key — exactly how `Automations` reaches `users`
 and `groups`.
 
-Create them once. Supabase → **SQL Editor** → run the files in `sql/` in order:
-[`001_init.sql`](sql/001_init.sql), [`002_reply_cursor.sql`](sql/002_reply_cursor.sql),
-[`003_dashboard_actions.sql`](sql/003_dashboard_actions.sql),
-[`004_mentors.sql`](sql/004_mentors.sql), then
-[`005_idempotency_key_conflict.sql`](sql/005_idempotency_key_conflict.sql). All
-are idempotent, so re-running is safe.
+Create them once. Supabase → **SQL Editor** → run every file in `sql/` in
+numeric order, currently `001_init.sql` through
+`013_programme_poc_and_research_mentor.sql`. All are idempotent, so re-running
+is safe.
 
 Then set the same two values `Automations` uses:
 

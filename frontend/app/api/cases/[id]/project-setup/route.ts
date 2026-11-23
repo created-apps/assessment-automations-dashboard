@@ -25,7 +25,7 @@ export async function GET(
 
 const bodySchema = z.object({
   project_title: z.string().trim().min(1),
-  project_description: z.string().trim().max(4000).optional(),
+  project_description: z.string().trim().min(1).max(4000),
   curriculum_subject: z.string().trim().max(200).optional(),
 })
 

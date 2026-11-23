@@ -10,6 +10,7 @@ import {
   listCaseSummaries,
   listCurriculumSubjects,
   listMentors,
+  listPocOwners,
 } from "@/lib/api"
 
 export function useCases() {
@@ -28,6 +29,10 @@ export function useCaseActions(id: string | null) {
 
 export function useMentors() {
   return useSWR("mentors", () => listMentors())
+}
+
+export function usePocOwners() {
+  return useSWR("poc-owners", () => listPocOwners())
 }
 
 export function useProjectSetup(id: string | null) {

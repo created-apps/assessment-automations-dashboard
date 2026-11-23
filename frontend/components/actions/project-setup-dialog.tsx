@@ -90,7 +90,7 @@ export function ProjectSetupDialog({
     try {
       await saveProjectSetup(groupCase.id, {
         project_title: title.trim(),
-        project_description: description.trim() || undefined,
+        project_description: description.trim(),
         curriculum_subject: subject,
       })
       toast.success("Project setup saved", {
@@ -148,7 +148,7 @@ export function ProjectSetupDialog({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="ps-description">Project description</FieldLabel>
+          <FieldLabel htmlFor="ps-description">Project description (required)</FieldLabel>
           <Textarea
             id="ps-description"
             value={description}
@@ -156,7 +156,7 @@ export function ProjectSetupDialog({
             placeholder="A short summary of the project."
             rows={4}
           />
-          <FieldDescription>Shown as the WhatsApp group description.</FieldDescription>
+          <FieldDescription>Shown as the WhatsApp group description and required before Cosmic project creation.</FieldDescription>
         </Field>
 
         <Field>
@@ -227,7 +227,7 @@ export function ProjectSetupDialog({
         ) : null}
 
         <DialogFooter showCloseButton>
-          <Button onClick={handleSave} disabled={pending || !title.trim()}>
+          <Button onClick={handleSave} disabled={pending || !title.trim() || !description.trim()}>
             {pending ? <Spinner data-icon="inline-start" /> : <Save data-icon="inline-start" />}
             {alreadySubmitted ? "Update project setup" : "Save & queue setup"}
           </Button>

@@ -3,6 +3,7 @@ import type {
   CaseSummary,
   GroupCase,
   Mentor,
+  PocOwner,
   ProjectSetup,
   QueuedAction,
 } from "./types"
@@ -104,6 +105,42 @@ export function getCaseActions(id: string): Promise<CaseAction[]> {
 
 export function listMentors(): Promise<Mentor[]> {
   return call<Mentor[]>("/api/mentors")
+}
+
+export function listPocOwners(): Promise<PocOwner[]> {
+  return call<PocOwner[]>("/api/poc-owners")
+}
+
+export function setProgramme(
+  caseId: string,
+  programCode: "PPP" | "RBP" | "CMP",
+): Promise<GroupCase> {
+  return call<GroupCase>(`/api/cases/${encodeURIComponent(caseId)}/programme`, {
+    method: "PUT",
+    body: { program_code: programCode },
+  })
+}
+
+export function assignPocOwner(
+  caseId: string,
+  pocOwnerId: string,
+  actor: string,
+): Promise<{ case: GroupCase; owner: PocOwner; assigned: boolean }> {
+  return call(`/api/cases/${encodeURIComponent(caseId)}/poc-owner`, {
+    method: "POST",
+    body: { poc_owner_id: pocOwnerId, actor },
+  })
+}
+
+export function assignResearchMentor(
+  caseId: string,
+  mentor: string,
+  variant?: string,
+): Promise<{ case: GroupCase; held: boolean; warnings: string[] }> {
+  return call(`/api/cases/${encodeURIComponent(caseId)}/research-mentor`, {
+    method: "POST",
+    body: { mentor, ...(variant ? { variant } : {}) },
+  })
 }
 
 export interface NewMentorBody {

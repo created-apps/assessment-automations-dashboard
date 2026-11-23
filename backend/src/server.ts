@@ -6,10 +6,52 @@ import { openCase, registerCase } from './cases';
 import { api } from './api';
 import { startScheduler } from './scheduler';
 import { refreshMentors } from './mentors';
+import * as cosmic from './cosmic';
+import * as pocAssignment from './poc-assignment';
 
 const app = express();
 
 app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false }));
+
+/** Public confirmation page linked from the POC-owner email. */
+app.get('/poc-assignment/:token/:ownerId', async (req, res) => {
+  try {
+    const request = await db.findPocRequestByToken(req.params.token);
+    if (!request) return res.status(404).send(pocAssignment.outcomePage('This link is not valid.'));
+    const groupCase = await db.findCaseById(request.caseId);
+    const owner = (await cosmic.listPocOwners()).find((row) => row.id === req.params.ownerId);
+    if (!groupCase || !owner) return res.status(404).send(pocAssignment.outcomePage('This choice is not available.'));
+    if (groupCase.pocOwnerId || request.status !== 'PENDING') {
+      return res.send(pocAssignment.outcomePage('A POC owner has already been assigned.'));
+    }
+    return res.send(pocAssignment.confirmationPage({ token: req.params.token, owner, groupCase }));
+  } catch (err) {
+    console.error('POC confirmation page failed:', err);
+    return res.status(500).send(pocAssignment.outcomePage('The confirmation page could not be loaded.'));
+  }
+});
+
+app.post('/poc-assignment/:token/:ownerId', async (req, res) => {
+  try {
+    const request = await db.findPocRequestByToken(req.params.token);
+    if (!request) return res.status(404).send(pocAssignment.outcomePage('This link is not valid.'));
+    const result = await pocAssignment.assignPocOwner({
+      caseId: request.caseId,
+      pocOwnerId: req.params.ownerId,
+      answeredBy: 'email',
+      token: req.params.token,
+    });
+    return res.send(pocAssignment.outcomePage(
+      result.assigned
+        ? `${result.owner.name} is now the POC owner.`
+        : 'A POC owner had already been assigned; nothing changed.'
+    ));
+  } catch (err) {
+    console.error('POC confirmation failed:', err);
+    return res.status(500).send(pocAssignment.outcomePage('The assignment could not be saved.'));
+  }
+});
 
 // Everything the operations dashboard reads and writes.
 app.use('/api', api);
@@ -34,6 +76,7 @@ const intakeSchema = z.object({
   parent_phone: z.string().trim().optional(),
   parent_email: z.string().trim().optional(),
   project_name: z.string().trim().optional(),
+  program_code: z.enum(['PPP', 'RBP', 'CMP']).optional(),
   source: z.string().trim().optional(),
   sheet_row: z.number().int().positive().optional(),
   group_request_id: z.string().trim().optional(),
@@ -94,6 +137,7 @@ app.post('/group-registered', async (req, res) => {
       parentPhone: body.parent_phone ?? null,
       parentEmail: body.parent_email ?? null,
       projectName: body.project_name ?? null,
+      programCode: body.program_code ?? null,
       source: body.source ?? null,
       sheetRow: body.sheet_row ?? null,
       groupRequestId: body.group_request_id ?? null,
@@ -150,6 +194,7 @@ app.post('/group-created', async (req, res) => {
       parentPhone: body.parent_phone ?? null,
       parentEmail: body.parent_email ?? null,
       projectName: body.project_name ?? null,
+      programCode: body.program_code ?? null,
       source: body.source ?? null,
       sheetRow: body.sheet_row ?? null,
       groupRequestId: body.group_request_id ?? null,

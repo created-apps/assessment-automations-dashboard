@@ -25,6 +25,7 @@ export interface IntakeInput {
   parentPhone?: string | null;
   parentEmail?: string | null;
   projectName?: string | null;
+  programCode?: 'PPP' | 'RBP' | 'CMP' | null;
   source?: string | null;
   sheetRow?: number | null;
   groupRequestId?: string | null;
@@ -69,6 +70,7 @@ function refreshedFields(input: IntakeInput, existing: GroupCase) {
     parentPhone: input.parentPhone ?? existing.parentPhone,
     parentEmail: input.parentEmail ?? existing.parentEmail,
     projectName: input.projectName ?? existing.projectName,
+    programCode: input.programCode ?? existing.programCode,
     inviteLink: input.inviteLink ?? existing.inviteLink,
     supabaseGroupId: input.supabaseGroupId ?? existing.supabaseGroupId,
     payload: input.payload,
@@ -120,6 +122,7 @@ export async function registerCase(input: IntakeInput): Promise<OpenCaseResult> 
     parentPhone: input.parentPhone ?? null,
     parentEmail: input.parentEmail ?? null,
     projectName: input.projectName ?? null,
+    programCode: input.programCode ?? null,
     source: input.source ?? null,
     sheetRow: input.sheetRow ?? null,
     groupRequestId: input.groupRequestId ?? null,
@@ -211,6 +214,7 @@ export async function openCase(input: IntakeInput): Promise<OpenCaseResult> {
     parentPhone: input.parentPhone ?? null,
     parentEmail: input.parentEmail ?? null,
     projectName: input.projectName ?? null,
+    programCode: input.programCode ?? null,
     source: input.source ?? null,
     sheetRow: input.sheetRow ?? null,
     groupRequestId: input.groupRequestId ?? null,
@@ -337,6 +341,15 @@ export async function performAction(
     );
   }
 
+  if (!live.programCode) {
+    throw new Rejected(
+      `Choose PPP, RBP, or CMP for ${live.groupName} before continuing.`
+    );
+  }
+  if (live.programCode === 'CMP' && action.kind === 'ADD_MENTOR') {
+    throw new Rejected('CMP students do not use the regular mentor flow.');
+  }
+
   const claimed = await db.claimAction({
     caseId: groupCase.id,
     kind: action.kind,
@@ -459,7 +472,7 @@ export interface SyncResolution {
  * seed, which predates that. The name path refuses to guess -- linking the
  * wrong mentor is the worst outcome available here.
  */
-async function resolveOnSync(mentor: Mentor): Promise<SyncResolution> {
+export async function resolveOnSync(mentor: Mentor): Promise<SyncResolution> {
   if (!sync.syncConfigured()) {
     return {
       mentor: null,
@@ -504,12 +517,12 @@ async function resolveOnSync(mentor: Mentor): Promise<SyncResolution> {
  * and what the phone backfill filled in, so it is the copy a human would
  * correct; SYNC's is the fallback for a mentor we hold no number for.
  */
-function mentorPhoneDigits(mentor: Mentor, resolved: SyncResolution): string {
+export function mentorPhoneDigits(mentor: Mentor, resolved: SyncResolution): string {
   return sync.phoneDigits(mentor.phone ?? '') || sync.phoneDigits(resolved.mentor?.phone ?? '');
 }
 
 /** Is this number in the group's WhatsApp member list right now? */
-async function mentorIsInGroup(chatId: string, digits: string): Promise<boolean> {
+export async function mentorIsInGroup(chatId: string, digits: string): Promise<boolean> {
   const members = await periskope.getChatMemberPhones(chatId);
   return members.includes(digits);
 }
@@ -677,7 +690,7 @@ async function addMentor(
  * introduction rather than after it, so the wording can no longer claim the
  * family has already heard from the mentor.
  */
-async function reportMentorWarnings(
+export async function reportMentorWarnings(
   groupCase: GroupCase,
   warnings: string[]
 ): Promise<void> {
@@ -707,7 +720,7 @@ async function reportMentorWarnings(
  * reported rather than thrown, so a mentor who cannot be DM'd is still
  * assigned and can still be added by hand.
  */
-async function afterMentorAssigned(
+export async function afterMentorAssigned(
   groupCase: GroupCase,
   mentorName: string,
   resolution: SyncResolution

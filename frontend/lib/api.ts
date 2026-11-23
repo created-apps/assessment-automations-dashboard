@@ -5,6 +5,7 @@ import type {
   MeetingHost,
   Srm,
   Mentor,
+  PocOwner,
   ProjectSetup,
   QueuedAction,
 } from "./types"
@@ -97,6 +98,42 @@ export function getCaseActions(caseId: string): Promise<CaseAction[]> {
 
 export function listMentors(): Promise<Mentor[]> {
   return request<Mentor[]>("/api/mentors")
+}
+
+export function listPocOwners(): Promise<PocOwner[]> {
+  return request<PocOwner[]>("/api/poc-owners")
+}
+
+export function setProgramme(
+  caseId: string,
+  programCode: "PPP" | "RBP" | "CMP",
+): Promise<GroupCase> {
+  return request<GroupCase>(`/api/cases/${encodeURIComponent(caseId)}/programme`, {
+    method: "PUT",
+    body: JSON.stringify({ program_code: programCode }),
+  })
+}
+
+export function assignPocOwner(caseId: string, pocOwnerId: string): Promise<{
+  case: GroupCase
+  owner: PocOwner
+  assigned: boolean
+}> {
+  return request(`/api/cases/${encodeURIComponent(caseId)}/poc-owner`, {
+    method: "POST",
+    body: JSON.stringify({ poc_owner_id: pocOwnerId }),
+  })
+}
+
+export function assignResearchMentor(
+  caseId: string,
+  mentor: string,
+  variant?: string,
+): Promise<{ case: GroupCase; held: boolean; warnings: string[] }> {
+  return request(`/api/cases/${encodeURIComponent(caseId)}/research-mentor`, {
+    method: "POST",
+    body: JSON.stringify({ mentor, ...(variant ? { variant } : {}) }),
+  })
 }
 
 /** Add a mentor to the directory. Admin-only (enforced server-side). */

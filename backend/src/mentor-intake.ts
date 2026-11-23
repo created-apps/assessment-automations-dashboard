@@ -323,6 +323,11 @@ export async function considerRow(
   mentorQueued: Set<string>,
   summary: MentorIntakeSummary
 ): Promise<void> {
+  // Programme selection is the global downstream gate. CMP has no regular
+  // mentor; a blank programme waits for the dashboard choice before this row
+  // can queue anything.
+  if (!entry.programCode || entry.programCode === 'CMP') return;
+
   // A blank cell is not an instruction, and neither is a mentor on a case that
   // already has one -- whoever assigned it did so more recently than this row.
   if (!row.mentorName && !row.mentorEmail) return;

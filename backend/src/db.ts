@@ -23,7 +23,7 @@ export class DbError extends Error {
 }
 
 async function call<T>(
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   pathname: string,
   init: { body?: unknown; prefer?: string } = {}
 ): Promise<T> {
@@ -91,6 +91,9 @@ export interface GroupCase {
   parentPhone: string | null;
   parentEmail: string | null;
   projectName: string | null;
+  programCode: 'PPP' | 'RBP' | 'CMP' | null;
+  /** Cosmic poc_owners.id. First assignment wins and is immutable. */
+  pocOwnerId: string | null;
   source: string | null;
   sheetRow: number | null;
   groupRequestId: string | null;
@@ -103,6 +106,14 @@ export interface GroupCase {
   mentorIntroSentAt: Date | null;
   /** The mentor's SYNC users.id, stamped at introduction. */
   mentorSyncUserId: string | null;
+  researchMentorName: string | null;
+  researchMentorSyncUserId: string | null;
+  researchMentorIntroSentAt: Date | null;
+  pendingResearchMentorName: string | null;
+  pendingResearchMentorVariant: string | null;
+  pendingResearchMentorSince: Date | null;
+  researchMentorJoinedAt: Date | null;
+  previousResearchMentorSyncUserId: string | null;
   /** The assignment being held until the mentor joins; null once delivered. */
   pendingMentorName: string | null;
   pendingMentorVariant: string | null;
@@ -166,6 +177,8 @@ interface GroupCaseRow {
   parent_phone: string | null;
   parent_email: string | null;
   project_name: string | null;
+  program_code: 'PPP' | 'RBP' | 'CMP' | null;
+  poc_owner_id: string | null;
   source: string | null;
   sheet_row: number | null;
   group_request_id: string | null;
@@ -177,6 +190,14 @@ interface GroupCaseRow {
   mentor_requested_name: string | null;
   mentor_intro_sent_at: string | null;
   mentor_sync_user_id: string | null;
+  research_mentor_name: string | null;
+  research_mentor_sync_user_id: string | null;
+  research_mentor_intro_sent_at: string | null;
+  pending_research_mentor_name: string | null;
+  pending_research_mentor_variant: string | null;
+  pending_research_mentor_since: string | null;
+  research_mentor_joined_at: string | null;
+  previous_research_mentor_sync_user_id: string | null;
   pending_mentor_name: string | null;
   pending_mentor_variant: string | null;
   pending_mentor_since: string | null;
@@ -237,6 +258,8 @@ function toCase(row: GroupCaseRow): GroupCase {
     parentPhone: row.parent_phone,
     parentEmail: row.parent_email,
     projectName: row.project_name,
+    programCode: row.program_code ?? null,
+    pocOwnerId: row.poc_owner_id ?? null,
     source: row.source,
     sheetRow: row.sheet_row,
     groupRequestId: row.group_request_id,
@@ -248,6 +271,14 @@ function toCase(row: GroupCaseRow): GroupCase {
     mentorRequestedName: row.mentor_requested_name,
     mentorIntroSentAt: date(row.mentor_intro_sent_at),
     mentorSyncUserId: row.mentor_sync_user_id,
+    researchMentorName: row.research_mentor_name ?? null,
+    researchMentorSyncUserId: row.research_mentor_sync_user_id ?? null,
+    researchMentorIntroSentAt: date(row.research_mentor_intro_sent_at),
+    pendingResearchMentorName: row.pending_research_mentor_name ?? null,
+    pendingResearchMentorVariant: row.pending_research_mentor_variant ?? null,
+    pendingResearchMentorSince: date(row.pending_research_mentor_since),
+    researchMentorJoinedAt: date(row.research_mentor_joined_at),
+    previousResearchMentorSyncUserId: row.previous_research_mentor_sync_user_id ?? null,
     pendingMentorName: row.pending_mentor_name,
     pendingMentorVariant: row.pending_mentor_variant,
     pendingMentorSince: date(row.pending_mentor_since),
@@ -355,6 +386,17 @@ export async function listCasesAwaitingMentorJoin(): Promise<GroupCase[]> {
   return rows.map(toCase);
 }
 
+export async function listCasesAwaitingResearchMentorJoin(): Promise<GroupCase[]> {
+  const params = new URLSearchParams({
+    select: CASE_COLUMNS,
+    pending_research_mentor_name: 'not.is.null',
+    [LIVE_ONLY[0]]: LIVE_ONLY[1],
+    order: 'pending_research_mentor_since.asc',
+  });
+  const rows = await call<GroupCaseRow[]>('GET', `/group_cases?${params}`);
+  return rows.map(toCase);
+}
+
 /**
  * Cases whose family should be asked when they want their first class: the
  * introduction has landed and no meeting has been found on SYNC yet.
@@ -434,6 +476,7 @@ export interface NewCase {
   parentPhone?: string | null;
   parentEmail?: string | null;
   projectName?: string | null;
+  programCode?: 'PPP' | 'RBP' | 'CMP' | null;
   source?: string | null;
   sheetRow?: number | null;
   groupRequestId?: string | null;
@@ -458,6 +501,7 @@ export async function insertCase(input: NewCase): Promise<GroupCase> {
       parent_phone: input.parentPhone ?? null,
       parent_email: input.parentEmail ?? null,
       project_name: input.projectName ?? null,
+      program_code: input.programCode ?? null,
       source: input.source ?? null,
       sheet_row: input.sheetRow ?? null,
       group_request_id: input.groupRequestId ?? null,
@@ -485,6 +529,8 @@ export interface CasePatch {
   parentPhone?: string | null;
   parentEmail?: string | null;
   projectName?: string | null;
+  programCode?: 'PPP' | 'RBP' | 'CMP' | null;
+  pocOwnerId?: string | null;
   /** Corrected when a sheet read finds the student's email on another row. */
   sheetRow?: number | null;
   supabaseGroupId?: string | null;
@@ -495,6 +541,14 @@ export interface CasePatch {
   mentorRequestedName?: string | null;
   mentorIntroSentAt?: Date | null;
   mentorSyncUserId?: string | null;
+  researchMentorName?: string | null;
+  researchMentorSyncUserId?: string | null;
+  researchMentorIntroSentAt?: Date | null;
+  pendingResearchMentorName?: string | null;
+  pendingResearchMentorVariant?: string | null;
+  pendingResearchMentorSince?: Date | null;
+  researchMentorJoinedAt?: Date | null;
+  previousResearchMentorSyncUserId?: string | null;
   pendingMentorName?: string | null;
   pendingMentorVariant?: string | null;
   pendingMentorSince?: Date | null;
@@ -541,6 +595,8 @@ export async function updateCase(
   set('parent_phone', patch.parentPhone);
   set('parent_email', patch.parentEmail);
   set('project_name', patch.projectName);
+  set('program_code', patch.programCode);
+  set('poc_owner_id', patch.pocOwnerId);
   set('sheet_row', patch.sheetRow);
   set('supabase_group_id', patch.supabaseGroupId);
   set('invite_link', patch.inviteLink);
@@ -550,6 +606,14 @@ export async function updateCase(
   set('mentor_requested_name', patch.mentorRequestedName);
   set('mentor_intro_sent_at', patch.mentorIntroSentAt);
   set('mentor_sync_user_id', patch.mentorSyncUserId);
+  set('research_mentor_name', patch.researchMentorName);
+  set('research_mentor_sync_user_id', patch.researchMentorSyncUserId);
+  set('research_mentor_intro_sent_at', patch.researchMentorIntroSentAt);
+  set('pending_research_mentor_name', patch.pendingResearchMentorName);
+  set('pending_research_mentor_variant', patch.pendingResearchMentorVariant);
+  set('pending_research_mentor_since', patch.pendingResearchMentorSince);
+  set('research_mentor_joined_at', patch.researchMentorJoinedAt);
+  set('previous_research_mentor_sync_user_id', patch.previousResearchMentorSyncUserId);
   set('pending_mentor_name', patch.pendingMentorName);
   set('pending_mentor_variant', patch.pendingMentorVariant);
   set('pending_mentor_since', patch.pendingMentorSince);
@@ -579,6 +643,142 @@ export async function updateCase(
   const row = rows[0];
   if (!row) throw new DbError(`group_cases ${id} not found`, 404, rows);
   return toCase(row);
+}
+
+/**
+ * First-writer-wins POC assignment shared by the dashboard and emailed links.
+ * The conditional filter is the lock: simultaneous choices cannot overwrite
+ * each other, and an assigned owner is intentionally immutable.
+ */
+export async function claimPocOwner(
+  caseId: string,
+  pocOwnerId: string
+): Promise<GroupCase | null> {
+  const rows = await call<GroupCaseRow[]>(
+    'PATCH',
+    `/group_cases?id=eq.${encodeURIComponent(caseId)}&poc_owner_id=is.null`,
+    {
+      body: {
+        poc_owner_id: pocOwnerId,
+        updated_at: new Date().toISOString(),
+      },
+      prefer: 'return=representation',
+    }
+  );
+  return rows[0] ? toCase(rows[0]) : null;
+}
+
+export interface PocAssignmentRequest {
+  id: string;
+  caseId: string;
+  token: string;
+  status: 'PENDING' | 'ANSWERED';
+  sentTo: string;
+  chosenPocOwnerId: string | null;
+  chosenPocOwnerName: string | null;
+}
+
+interface PocAssignmentRequestRow {
+  id: string;
+  case_id: string;
+  token: string;
+  status: 'PENDING' | 'ANSWERED';
+  sent_to: string;
+  chosen_poc_owner_id: string | null;
+  chosen_poc_owner_name: string | null;
+}
+
+const toPocRequest = (row: PocAssignmentRequestRow): PocAssignmentRequest => ({
+  id: row.id,
+  caseId: row.case_id,
+  token: row.token,
+  status: row.status,
+  sentTo: row.sent_to,
+  chosenPocOwnerId: row.chosen_poc_owner_id,
+  chosenPocOwnerName: row.chosen_poc_owner_name,
+});
+
+export async function findPocRequestByCase(
+  caseId: string
+): Promise<PocAssignmentRequest | null> {
+  const params = new URLSearchParams({
+    select: '*',
+    case_id: `eq.${caseId}`,
+    limit: '1',
+  });
+  const rows = await call<PocAssignmentRequestRow[]>(
+    'GET',
+    `/poc_assignment_requests?${params}`
+  );
+  return rows[0] ? toPocRequest(rows[0]) : null;
+}
+
+export async function findPocRequestByToken(
+  token: string
+): Promise<PocAssignmentRequest | null> {
+  const params = new URLSearchParams({
+    select: '*',
+    token: `eq.${token}`,
+    limit: '1',
+  });
+  const rows = await call<PocAssignmentRequestRow[]>(
+    'GET',
+    `/poc_assignment_requests?${params}`
+  );
+  return rows[0] ? toPocRequest(rows[0]) : null;
+}
+
+export async function createPocRequest(input: {
+  caseId: string;
+  token: string;
+  sentTo: string;
+}): Promise<PocAssignmentRequest | null> {
+  try {
+    const rows = await call<PocAssignmentRequestRow[]>(
+      'POST',
+      '/poc_assignment_requests',
+      {
+        body: {
+          case_id: input.caseId,
+          token: input.token,
+          sent_to: input.sentTo,
+        },
+        prefer: 'return=representation',
+      }
+    );
+    return rows[0] ? toPocRequest(rows[0]) : null;
+  } catch (err) {
+    // Losing the UNIQUE(case_id) race means another tick already asked.
+    if (err instanceof DbError && err.status === 409) return null;
+    throw err;
+  }
+}
+
+export async function deletePocRequest(id: string): Promise<void> {
+  await call('DELETE', `/poc_assignment_requests?id=eq.${encodeURIComponent(id)}`);
+}
+
+export async function answerPocRequest(input: {
+  token: string;
+  pocOwnerId: string;
+  pocOwnerName: string;
+  answeredBy: string;
+}): Promise<boolean> {
+  const rows = await call<PocAssignmentRequestRow[]>(
+    'PATCH',
+    `/poc_assignment_requests?token=eq.${encodeURIComponent(input.token)}&status=eq.PENDING`,
+    {
+      body: {
+        status: 'ANSWERED',
+        chosen_poc_owner_id: input.pocOwnerId,
+        chosen_poc_owner_name: input.pocOwnerName,
+        answered_by: input.answeredBy,
+        answered_at: new Date().toISOString(),
+      },
+      prefer: 'return=representation',
+    }
+  );
+  return Boolean(rows[0]);
 }
 
 export interface NewAction {
@@ -778,6 +978,14 @@ export interface ProjectSetup {
   driveFolderUrl: string | null;
   cosmicStudentId: string | null;
   cosmicProjectId: string | null;
+  pocStatus: string;
+  stepPocDrive: string;
+  stepPocDriveAccess: string;
+  stepCosmicPocProject: string;
+  cosmicPocProjectId: string | null;
+  researchStatus: string;
+  stepResearchDriveAccess: string;
+  stepCosmicResearchMentor: string;
   lastError: string | null;
   /** What the intake sheet last held, so an edit there can be spotted. */
   sheetDetailsSeen: SheetDetails | null;
@@ -812,6 +1020,14 @@ interface ProjectSetupRow {
   drive_folder_url: string | null;
   cosmic_student_id: string | null;
   cosmic_project_id: string | null;
+  poc_status: string;
+  step_poc_drive: string;
+  step_poc_drive_access: string;
+  step_cosmic_poc_project: string;
+  cosmic_poc_project_id: string | null;
+  research_status: string;
+  step_research_drive_access: string;
+  step_cosmic_research_mentor: string;
   last_error: string | null;
   sheet_details_seen: SheetDetails | null;
   details_revision: number;
@@ -840,6 +1056,14 @@ function toProjectSetup(row: ProjectSetupRow): ProjectSetup {
     driveFolderUrl: row.drive_folder_url,
     cosmicStudentId: row.cosmic_student_id,
     cosmicProjectId: row.cosmic_project_id,
+    pocStatus: row.poc_status,
+    stepPocDrive: row.step_poc_drive,
+    stepPocDriveAccess: row.step_poc_drive_access,
+    stepCosmicPocProject: row.step_cosmic_poc_project,
+    cosmicPocProjectId: row.cosmic_poc_project_id,
+    researchStatus: row.research_status,
+    stepResearchDriveAccess: row.step_research_drive_access,
+    stepCosmicResearchMentor: row.step_cosmic_research_mentor,
     lastError: row.last_error,
     sheetDetailsSeen: row.sheet_details_seen,
     detailsRevision: row.details_revision,
@@ -983,11 +1207,35 @@ export async function recordDriveFolder(
   });
 }
 
+/** Ensure the early POC bootstrap has a state row even when intake made no folder. */
+export async function ensureProjectSetup(caseId: string): Promise<void> {
+  await call('POST', '/project_setups?on_conflict=case_id', {
+    body: { case_id: caseId, updated_at: new Date().toISOString() },
+    prefer: 'return=minimal,resolution=merge-duplicates',
+  });
+}
+
+/** Re-open only the RBP research-mentor side of project setup. */
+export async function queueResearchSetup(caseId: string): Promise<void> {
+  await ensureProjectSetup(caseId);
+  await call('PATCH', `/project_setups?case_id=eq.${encodeURIComponent(caseId)}`, {
+    body: {
+      research_status: 'PENDING',
+      research_attempts: 0,
+      step_research_drive_access: 'PENDING',
+      step_cosmic_research_mentor: 'PENDING',
+      updated_at: new Date().toISOString(),
+    },
+    prefer: 'return=minimal',
+  });
+}
+
 export interface SheetSyncCase {
   caseId: string;
   sheetRow: number;
   groupName: string;
   studentName: string;
+  programCode: 'PPP' | 'RBP' | 'CMP' | null;
   /** What the row is checked against before its values are believed. */
   studentEmail: string | null;
   /** The three things that say whether a mentor has already been dealt with. */
@@ -1012,7 +1260,7 @@ export interface SheetSyncCase {
 export async function listCasesForSheetSync(): Promise<SheetSyncCase[]> {
   const params = new URLSearchParams({
     select:
-      'id,sheet_row,group_name,student_name,student_email,stage,mentor_name,mentor_intro_sent_at,' +
+      'id,sheet_row,group_name,student_name,student_email,program_code,stage,mentor_name,mentor_intro_sent_at,' +
       'slack_channel,slack_thread_ts,mentor_alert_key,project_setups(*)',
     sheet_row: 'not.is.null',
     [LIVE_ONLY[0]]: LIVE_ONLY[1],
@@ -1024,6 +1272,7 @@ export async function listCasesForSheetSync(): Promise<SheetSyncCase[]> {
       group_name: string;
       student_name: string;
       student_email: string | null;
+      program_code: 'PPP' | 'RBP' | 'CMP' | null;
       stage: CaseStage;
       mentor_name: string | null;
       mentor_intro_sent_at: string | null;
@@ -1046,6 +1295,7 @@ export async function listCasesForSheetSync(): Promise<SheetSyncCase[]> {
       groupName: row.group_name,
       studentName: row.student_name,
       studentEmail: row.student_email,
+      programCode: row.program_code ?? null,
       stage: row.stage,
       mentorName: row.mentor_name,
       mentorIntroSentAt: date(row.mentor_intro_sent_at),
