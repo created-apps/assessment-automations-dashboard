@@ -67,6 +67,7 @@ function bookingHosts(): { name: string; url: string }[] {
     { name: 'Urja Jhaveri', env: 'CALENDLY_URJA_JHAVERI' },
     { name: 'Dhruv Singh', env: 'CALENDLY_DHRUV_SINGH' },
     // Joint availability links -- two hosts on one Calendly booking page.
+    { name: 'Dhruv + Urja', env: 'CALENDLY_DHRUV_URJA' },
     { name: 'Dhruv + Aashna', env: 'CALENDLY_DHRUV_AASHNA' },
     { name: 'Urja + Aashna', env: 'CALENDLY_URJA_AASHNA' },
     { name: 'Dhruv + Omm', env: 'CALENDLY_DHRUV_OMM' },

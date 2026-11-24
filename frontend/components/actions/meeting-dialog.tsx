@@ -39,6 +39,7 @@ const HOSTS: MeetingHost[] = [
   "Aashna Saraf",
   "Urja Jhaveri",
   "Dhruv Singh",
+  "Dhruv + Urja",
   "Dhruv + Aashna",
   "Urja + Aashna",
   "Dhruv + Omm",

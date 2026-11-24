@@ -135,6 +135,7 @@ export type MeetingHost =
   | "Aashna Saraf"
   | "Urja Jhaveri"
   | "Dhruv Singh"
+  | "Dhruv + Urja"
   | "Dhruv + Aashna"
   | "Urja + Aashna"
   | "Dhruv + Omm"
