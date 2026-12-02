@@ -17,6 +17,7 @@ import * as sync from './sync';
 import * as cosmic from './cosmic';
 import * as pocAssignment from './poc-assignment';
 import * as researchMentor from './research-mentor';
+import * as rosters from './rosters';
 
 /**
  * The dashboard's API.
@@ -91,6 +92,23 @@ function toApiAction(a: db.CaseAction) {
   };
 }
 
+function toApiCaseStudent(student: db.CaseStudent) {
+  return {
+    id: student.id,
+    case_id: student.caseId,
+    intake_row_id: student.intakeRowId,
+    student_name: student.studentName,
+    student_phone: student.studentPhone,
+    student_email: student.studentEmail,
+    parent_name: student.parentName,
+    parent_phone: student.parentPhone,
+    parent_email: student.parentEmail,
+    is_primary: student.isPrimary,
+    status: student.status,
+    added_at: student.addedAt.toISOString(),
+  };
+}
+
 export const api = express.Router();
 
 /** Every route below is for the dashboard server only. */
@@ -105,6 +123,9 @@ api.use((req, res, next) => {
 
 /** Turn a thrown error into the right status without leaking internals. */
 function fail(res: express.Response, err: unknown) {
+  if (err instanceof rosters.RosterGroupError) {
+    return res.status(err.status).json({ error: err.message });
+  }
   if (err instanceof Rejected) {
     // The instruction was understood but cannot be carried out as asked.
     return res.status(422).json({ error: err.message, ...err.details });
@@ -125,6 +146,63 @@ api.get('/cases', async (_req, res) => {
   try {
     const cases = await db.listCases();
     return res.json(cases.map(toApiCase));
+  } catch (err) {
+    return fail(res, err);
+  }
+});
+
+api.get('/intake-students', async (_req, res) => {
+  try {
+    const students = await db.listAvailableIntakeStudents();
+    return res.json(students.map((student) => ({
+      id: student.id,
+      sheet_id: student.sheetId,
+      sheet_tab: student.sheetTab,
+      row_number: student.rowNumber,
+      student_name: student.studentName,
+      student_email: student.studentEmail,
+      student_phone: student.studentPhone,
+      parent_name: student.parentName,
+      parent_email: student.parentEmail,
+      parent_phone: student.parentPhone,
+      project_name: student.projectName,
+      program_code: student.programCode,
+      created_at: student.createdAt.toISOString(),
+    })));
+  } catch (err) {
+    return fail(res, err);
+  }
+});
+
+const createRosterSchema = z.object({
+  intake_row_ids: z.array(z.string().uuid()).min(1),
+  primary_intake_row_id: z.string().uuid(),
+  program_code: z.enum(['PPP', 'RBP', 'CMP']),
+  project_name: z.string().trim().optional(),
+}).refine((body) => body.intake_row_ids.includes(body.primary_intake_row_id), {
+  message: 'Primary student must be selected',
+  path: ['primary_intake_row_id'],
+});
+
+api.post('/intake-rosters', async (req, res) => {
+  const parsed = createRosterSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: 'Invalid roster',
+      issues: parsed.error.issues.map((issue) => ({
+        path: issue.path.join('.'),
+        message: issue.message,
+      })),
+    });
+  }
+  try {
+    const created = await rosters.createRosterGroup({
+      intakeRowIds: parsed.data.intake_row_ids,
+      primaryIntakeRowId: parsed.data.primary_intake_row_id,
+      programCode: parsed.data.program_code,
+      ...(parsed.data.project_name ? { projectName: parsed.data.project_name } : {}),
+    });
+    return res.status(201).json(created);
   } catch (err) {
     return fail(res, err);
   }
@@ -179,6 +257,16 @@ api.get('/cases/:id/actions', async (req, res) => {
   try {
     const actions = await db.listActionsForCase(req.params.id);
     return res.json(actions.map(toApiAction));
+  } catch (err) {
+    return fail(res, err);
+  }
+});
+
+api.get('/cases/:id/students', async (req, res) => {
+  try {
+    const found = await db.findCaseById(req.params.id);
+    if (!found) return res.status(404).json({ error: 'case not found' });
+    return res.json((await db.listCaseStudents(found.id)).map(toApiCaseStudent));
   } catch (err) {
     return fail(res, err);
   }
@@ -934,6 +1022,7 @@ api.patch('/cases/:id/phone', async (req, res) => {
     const updated = await db.updateCase(groupCase.id,
       role === 'student' ? { studentPhone: phone } : { parentPhone: phone }
     );
+    await db.updatePrimaryCaseStudentPhone(groupCase.id, role, phone);
 
     // --- 3. SYNC, best-effort ----------------------------------------------
     let syncResult: { status: string; reason?: string; name?: string };
@@ -1020,9 +1109,17 @@ api.post('/cases/:id/stop', async (req, res) => {
     );
 
     // Already stopped: say so and change nothing, so the original actor and
-    // timestamp survive.
+    // timestamp survive. Still release any ACTIVE roster rows: older versions
+    // of the stop flow did not do this, and the release operation is
+    // idempotent, so replaying stop also repairs those stale associations.
     if (!stopped) {
       const current = (await db.findCaseById(groupCase.id)) ?? groupCase;
+      const releasedStudents = await db.releaseCaseStudents(current.id);
+      if (releasedStudents > 0) {
+        console.log(
+          `[${current.id}] released ${releasedStudents} stale roster association(s) from stopped case`
+        );
+      }
       return res.json({
         case: toApiCase(current),
         cancelled: 0,
@@ -1040,9 +1137,15 @@ api.post('/cases/:id/stop', async (req, res) => {
       console.error(`[${stopped.id}] stopped, but clearing the queue failed:`, err);
     }
 
+    // A stopped case is no longer an active project flow. Keep the roster rows
+    // for audit history, but release their intake ids so those students can be
+    // associated with a replacement project.
+    const releasedStudents = await db.releaseCaseStudents(stopped.id);
+
     console.log(
       `[${stopped.id}] OPERATIONS STOPPED by ${parsed.data.actor ?? 'unknown'} ` +
-        `(${stopped.groupName}), ${cancelled} queued action(s) cancelled`
+        `(${stopped.groupName}), ${cancelled} queued action(s) cancelled, ` +
+        `${releasedStudents} roster association(s) released`
     );
 
     return res.json({

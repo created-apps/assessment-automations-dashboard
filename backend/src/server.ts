@@ -85,7 +85,48 @@ const intakeSchema = z.object({
   // The Drive folder intake made alongside the group, if it managed to.
   drive_folder_id: z.string().trim().optional(),
   drive_folder_url: z.string().trim().optional(),
+  students: z.array(z.object({
+    intake_row_id: z.string().trim().min(1),
+    student_name: z.string().trim().min(1),
+    student_phone: z.string().trim().optional(),
+    student_email: z.string().trim().optional(),
+    parent_name: z.string().trim().optional(),
+    parent_phone: z.string().trim().optional(),
+    parent_email: z.string().trim().optional(),
+    is_primary: z.boolean(),
+  })).min(1).optional(),
 });
+
+async function saveIntakeRoster(
+  caseId: string,
+  body: z.infer<typeof intakeSchema>
+): Promise<void> {
+  const roster = body.students?.length
+    ? body.students.map((student) => ({
+        intakeRowId: student.intake_row_id,
+        studentName: student.student_name,
+        studentPhone: student.student_phone ?? null,
+        studentEmail: student.student_email ?? null,
+        parentName: student.parent_name ?? null,
+        parentPhone: student.parent_phone ?? null,
+        parentEmail: student.parent_email ?? null,
+        isPrimary: student.is_primary,
+      }))
+    : [{
+        intakeRowId: null,
+        studentName: body.student_name,
+        studentPhone: body.student_phone ?? null,
+        studentEmail: body.student_email ?? null,
+        parentName: body.parent_name ?? null,
+        parentPhone: body.parent_phone ?? null,
+        parentEmail: body.parent_email ?? null,
+        isPrimary: true,
+      }];
+  if (roster.filter((student) => student.isPrimary).length !== 1) {
+    throw new Error('Exactly one roster student must be primary');
+  }
+  await db.upsertCaseStudents(caseId, roster);
+}
 
 /**
  * POST /group-created
@@ -147,6 +188,7 @@ app.post('/group-registered', async (req, res) => {
       driveFolderUrl: body.drive_folder_url ?? null,
       payload: body,
     });
+    await saveIntakeRoster(result.case.id, body);
 
     return res.status(result.created ? 201 : 200).json({
       ok: true,
@@ -202,6 +244,7 @@ app.post('/group-created', async (req, res) => {
       inviteLink: body.invite_link ?? null,
       payload: body,
     });
+    await saveIntakeRoster(result.case.id, body);
 
     return res.status(result.created ? 201 : 200).json({
       ok: true,

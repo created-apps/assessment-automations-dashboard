@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutGridIcon, UsersRoundIcon, MessageCircleIcon } from "lucide-react"
+import { LayoutGridIcon, UsersRoundIcon, MessageCircleIcon, UserRoundPlusIcon } from "lucide-react"
 
 import {
   Sidebar,
@@ -21,6 +21,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 
 const NAV = [
   { title: "Groups", href: "/", icon: LayoutGridIcon },
+  { title: "Intake", href: "/intake", icon: UserRoundPlusIcon },
   { title: "Mentors", href: "/mentors", icon: UsersRoundIcon },
 ]
 

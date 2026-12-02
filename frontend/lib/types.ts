@@ -54,6 +54,37 @@ export interface GroupCase {
   updated_at: string
 }
 
+export interface CaseStudent {
+  id: string
+  case_id: string
+  intake_row_id: string | null
+  student_name: string
+  student_phone: string | null
+  student_email: string | null
+  parent_name: string | null
+  parent_phone: string | null
+  parent_email: string | null
+  is_primary: boolean
+  status: "ACTIVE" | "REMOVED"
+  added_at: string
+}
+
+export interface IntakeStudent {
+  id: string
+  sheet_id: string
+  sheet_tab: string
+  row_number: number
+  student_name: string
+  student_email: string | null
+  student_phone: string
+  parent_name: string | null
+  parent_email: string | null
+  parent_phone: string | null
+  project_name: string | null
+  program_code: "PPP" | "RBP" | "CMP" | null
+  created_at: string
+}
+
 export type ActionKind =
   | "ADD_MENTOR"
   | "CS_ASSESSMENT"

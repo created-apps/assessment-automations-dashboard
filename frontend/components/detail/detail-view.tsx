@@ -25,6 +25,7 @@ import { Separator } from "@/components/ui/separator"
 import { StageBadge } from "@/components/stage-badge"
 import { CopyButton } from "@/components/copy-button"
 import { ContactsPanel } from "@/components/detail/contacts-panel"
+import { StudentsPanel } from "@/components/detail/students-panel"
 import { QueuePanel } from "@/components/detail/queue-panel"
 import { Timeline } from "@/components/detail/timeline"
 import { ActionsBar } from "@/components/detail/actions-bar"
@@ -167,6 +168,7 @@ export function DetailView({ id }: { id: string }) {
         </div>
 
         <div className="flex flex-col gap-6">
+          <StudentsPanel caseId={groupCase.id} />
           <ContactsPanel groupCase={groupCase} onDone={refresh} />
 
           <Card>

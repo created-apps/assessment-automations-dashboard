@@ -5,11 +5,13 @@ import useSWR from "swr"
 import {
   getCase,
   getCaseActions,
+  getCaseStudents,
   getProjectSetup,
   getQueue,
   listCaseSummaries,
   listCurriculumSubjects,
   listMentors,
+  listIntakeStudents,
   listPocOwners,
 } from "@/lib/api"
 
@@ -25,6 +27,16 @@ export function useCaseActions(id: string | null) {
   return useSWR(id ? ["case-actions", id] : null, () =>
     getCaseActions(id as string),
   )
+}
+
+export function useCaseStudents(id: string | null) {
+  return useSWR(id ? ["case-students", id] : null, () =>
+    getCaseStudents(id as string),
+  )
+}
+
+export function useIntakeStudents() {
+  return useSWR("intake-students", () => listIntakeStudents())
 }
 
 export function useMentors() {

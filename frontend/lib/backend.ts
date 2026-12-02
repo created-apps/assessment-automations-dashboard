@@ -1,7 +1,9 @@
 import type {
   CaseAction,
+  CaseStudent,
   CaseSummary,
   GroupCase,
+  IntakeStudent,
   Mentor,
   PocOwner,
   ProjectSetup,
@@ -101,6 +103,35 @@ export function getCase(id: string): Promise<GroupCase> {
 
 export function getCaseActions(id: string): Promise<CaseAction[]> {
   return call<CaseAction[]>(`/api/cases/${encodeURIComponent(id)}/actions`)
+}
+
+export function getCaseStudents(id: string): Promise<CaseStudent[]> {
+  return call<CaseStudent[]>(`/api/cases/${encodeURIComponent(id)}/students`)
+}
+
+export function listIntakeStudents(): Promise<IntakeStudent[]> {
+  return call<IntakeStudent[]>("/api/intake-students")
+}
+
+export interface CreatedIntakeRoster {
+  case_registered: boolean
+  intake_row_ids: string[]
+  primary_intake_row_id: string
+  group_request_id: string
+  chat_id: string
+  group_name: string
+  invite_link: string | null
+  supabase_group_id: string | null
+  warning?: string
+}
+
+export function createIntakeRoster(body: {
+  intake_row_ids: string[]
+  primary_intake_row_id: string
+  program_code: "PPP" | "RBP" | "CMP"
+  project_name?: string
+}): Promise<CreatedIntakeRoster> {
+  return call<CreatedIntakeRoster>("/api/intake-rosters", { method: "POST", body })
 }
 
 export function listMentors(): Promise<Mentor[]> {

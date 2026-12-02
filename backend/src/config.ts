@@ -159,6 +159,9 @@ export const config = {
     // Shared with the group-creation service; sent as a bearer token on
     // POST /group-created so the endpoint isn't open to the internet.
     secret: required('INTAKE_SHARED_SECRET'),
+    /** Group-creation service used by the staged multi-student roster UI. */
+    groupAutomationUrl: optional('GROUP_AUTOMATIONS_URL').replace(/\/+$/, ''),
+    timeoutMs: num('GROUP_AUTOMATIONS_TIMEOUT_MS', 30000),
   },
 
   cosmic: {

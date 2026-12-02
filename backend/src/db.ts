@@ -166,6 +166,85 @@ export interface CaseAction {
   createdAt: Date;
 }
 
+export interface CaseStudent {
+  id: string;
+  caseId: string;
+  intakeRowId: string | null;
+  studentName: string;
+  studentPhone: string | null;
+  studentEmail: string | null;
+  parentName: string | null;
+  parentPhone: string | null;
+  parentEmail: string | null;
+  isPrimary: boolean;
+  status: 'ACTIVE' | 'REMOVED';
+  addedAt: Date;
+}
+
+interface CaseStudentRow {
+  id: string;
+  case_id: string;
+  intake_row_id: string | null;
+  student_name: string;
+  student_phone: string | null;
+  student_email: string | null;
+  parent_name: string | null;
+  parent_phone: string | null;
+  parent_email: string | null;
+  is_primary: boolean;
+  status: 'ACTIVE' | 'REMOVED';
+  added_at: string;
+}
+
+export interface IntakeStudent {
+  id: string;
+  sheetId: string;
+  sheetTab: string;
+  rowNumber: number;
+  studentName: string;
+  studentEmail: string | null;
+  studentPhone: string;
+  parentName: string | null;
+  parentEmail: string | null;
+  parentPhone: string | null;
+  projectName: string | null;
+  programCode: 'PPP' | 'RBP' | 'CMP' | null;
+  createdAt: Date;
+}
+
+interface IntakeStudentRow {
+  id: string;
+  sheet_id: string;
+  sheet_tab: string;
+  row_number: number;
+  student_name: string;
+  student_email: string | null;
+  student_phone: string;
+  parent_name: string | null;
+  parent_email: string | null;
+  parent_phone: string | null;
+  project_name: string | null;
+  program_code: 'PPP' | 'RBP' | 'CMP' | null;
+  created_at: string;
+}
+
+function toCaseStudent(row: CaseStudentRow): CaseStudent {
+  return {
+    id: row.id,
+    caseId: row.case_id,
+    intakeRowId: row.intake_row_id,
+    studentName: row.student_name,
+    studentPhone: row.student_phone,
+    studentEmail: row.student_email,
+    parentName: row.parent_name,
+    parentPhone: row.parent_phone,
+    parentEmail: row.parent_email,
+    isPrimary: row.is_primary,
+    status: row.status,
+    addedAt: new Date(row.added_at),
+  };
+}
+
 interface GroupCaseRow {
   id: string;
   chat_id: string;
@@ -435,6 +514,128 @@ export async function findCaseById(id: string): Promise<GroupCase | null> {
   });
   const rows = await call<GroupCaseRow[]>('GET', `/group_cases?${params}`);
   return rows[0] ? toCase(rows[0]) : null;
+}
+
+/** Active roster for a case, primary first. */
+export async function listCaseStudents(caseId: string): Promise<CaseStudent[]> {
+  const params = new URLSearchParams({
+    select: '*',
+    case_id: `eq.${caseId}`,
+    status: 'eq.ACTIVE',
+    order: 'is_primary.desc,added_at.asc',
+  });
+  const rows = await call<CaseStudentRow[]>('GET', `/case_students?${params}`);
+  return rows.map(toCaseStudent);
+}
+
+export interface CaseStudentInput {
+  intakeRowId?: string | null;
+  studentName: string;
+  studentPhone?: string | null;
+  studentEmail?: string | null;
+  parentName?: string | null;
+  parentPhone?: string | null;
+  parentEmail?: string | null;
+  isPrimary: boolean;
+}
+
+/**
+ * Merge the roster carried by the intake registration. intake_row_id is the
+ * stable idempotency key, so a handoff replay updates rather than duplicates.
+ */
+export async function upsertCaseStudents(
+  caseId: string,
+  students: CaseStudentInput[],
+  actor = 'intake'
+): Promise<CaseStudent[]> {
+  if (students.length === 0) return listCaseStudents(caseId);
+
+  // A replay may carry a different row first; clear before applying the one
+  // authoritative primary flag so the partial unique index cannot be hit.
+  await call<CaseStudentRow[]>(
+    'PATCH',
+    `/case_students?case_id=eq.${encodeURIComponent(caseId)}&is_primary=eq.true&status=eq.ACTIVE`,
+    { body: { is_primary: false, updated_at: new Date().toISOString() }, prefer: 'return=representation' }
+  );
+
+  for (const student of students) {
+    const body = {
+      case_id: caseId,
+      intake_row_id: student.intakeRowId ?? null,
+      student_name: student.studentName,
+      student_phone: student.studentPhone ?? null,
+      student_email: student.studentEmail ?? null,
+      parent_name: student.parentName ?? null,
+      parent_phone: student.parentPhone ?? null,
+      parent_email: student.parentEmail ?? null,
+      is_primary: student.isPrimary,
+      status: 'ACTIVE',
+      added_by: actor,
+      updated_at: new Date().toISOString(),
+    };
+    if (student.intakeRowId) {
+      await call<CaseStudentRow[]>(
+        'POST',
+        '/case_students?on_conflict=case_id,intake_row_id',
+        { body, prefer: 'resolution=merge-duplicates,return=representation' }
+      );
+    } else {
+      const existing = await listCaseStudents(caseId);
+      if (existing.length === 0) {
+        await call<CaseStudentRow[]>('POST', '/case_students', {
+          body,
+          prefer: 'return=representation',
+        });
+      }
+    }
+  }
+  return listCaseStudents(caseId);
+}
+
+export async function updatePrimaryCaseStudentPhone(
+  caseId: string,
+  role: 'student' | 'parent',
+  phone: string
+): Promise<void> {
+  await call<CaseStudentRow[]>(
+    'PATCH',
+    `/case_students?case_id=eq.${encodeURIComponent(caseId)}&is_primary=eq.true&status=eq.ACTIVE`,
+    {
+      body: {
+        [role === 'student' ? 'student_phone' : 'parent_phone']: phone,
+        updated_at: new Date().toISOString(),
+      },
+      prefer: 'return=representation',
+    }
+  );
+}
+
+/** Staged sheet students that have not been claimed by another project flow. */
+export async function listAvailableIntakeStudents(): Promise<IntakeStudent[]> {
+  const params = new URLSearchParams({
+    select:
+      'id,sheet_id,sheet_tab,row_number,student_name,student_email,student_phone,' +
+      'parent_name,parent_email,parent_phone,project_name,program_code,created_at',
+    association_status: 'eq.AVAILABLE',
+    outcome: 'eq.STAGED',
+    order: 'created_at.asc',
+  });
+  const rows = await call<IntakeStudentRow[]>('GET', `/intake_rows?${params}`);
+  return rows.map((row) => ({
+    id: row.id,
+    sheetId: row.sheet_id,
+    sheetTab: row.sheet_tab,
+    rowNumber: row.row_number,
+    studentName: row.student_name,
+    studentEmail: row.student_email,
+    studentPhone: row.student_phone,
+    parentName: row.parent_name,
+    parentEmail: row.parent_email,
+    parentPhone: row.parent_phone,
+    projectName: row.project_name,
+    programCode: row.program_code,
+    createdAt: new Date(row.created_at),
+  }));
 }
 
 /** Actions for one case, newest first. */
@@ -1739,6 +1940,32 @@ export async function cancelQueuedActionsForCase(caseId: string): Promise<number
     `/queued_actions?case_id=eq.${encodeURIComponent(caseId)}&status=eq.QUEUED`,
     {
       body: { status: 'CANCELLED', updated_at: new Date().toISOString() },
+      prefer: 'return=representation',
+    }
+  );
+  return rows.length;
+}
+
+/**
+ * Release the intake students owned by a case that will never run again.
+ *
+ * REMOVED rows remain as history, but no longer satisfy the partial unique
+ * index that permits an intake student in only one active project flow. This
+ * operation is intentionally idempotent so an already-stopped case can be
+ * repaired safely by calling the stop endpoint again.
+ */
+export async function releaseCaseStudents(caseId: string): Promise<number> {
+  const now = new Date().toISOString();
+  const rows = await call<CaseStudentRow[]>(
+    'PATCH',
+    `/case_students?case_id=eq.${encodeURIComponent(caseId)}&status=eq.ACTIVE`,
+    {
+      body: {
+        status: 'REMOVED',
+        is_primary: false,
+        removed_at: now,
+        updated_at: now,
+      },
       prefer: 'return=representation',
     }
   );
