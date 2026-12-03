@@ -53,7 +53,9 @@ export function ProgrammeDialog({ groupCase, open, onOpenChange, onDone }: {
             <SelectItem value="CMP">CMP</SelectItem>
           </SelectGroup></SelectContent>
         </Select>
-        <FieldDescription>This is saved in Assessment Automations and copied to Cosmic as program_enrolled.</FieldDescription>
+        <FieldDescription>
+          This is saved here, added to the student's Cosmic programme memberships, and attached to this project's programme rules.
+        </FieldDescription>
       </Field>
       <DialogFooter showCloseButton><Button onClick={save} disabled={!value || pending}>
         {pending ? <Spinner data-icon="inline-start" /> : <Save data-icon="inline-start" />}Save programme

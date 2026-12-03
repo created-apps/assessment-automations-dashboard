@@ -62,7 +62,12 @@ export interface OpenCaseResult {
 /** The fields a replayed or upgraded intake refreshes on an existing case. */
 function refreshedFields(input: IntakeInput, existing: GroupCase) {
   return {
-    groupName: input.groupName,
+    // A case's programme and name are fixed once known. One student can run
+    // several programmes, each in its own case, so a replayed or repeated
+    // sheet line must never relabel this case's programme or rename a roster
+    // case after one of its students. The dashboard's programme action is the
+    // only way to change a programme (and it refuses once a POC is chosen).
+    groupName: existing.groupName || input.groupName,
     studentName: input.studentName,
     studentPhone: input.studentPhone ?? existing.studentPhone,
     studentEmail: input.studentEmail ?? existing.studentEmail,
@@ -70,7 +75,7 @@ function refreshedFields(input: IntakeInput, existing: GroupCase) {
     parentPhone: input.parentPhone ?? existing.parentPhone,
     parentEmail: input.parentEmail ?? existing.parentEmail,
     projectName: input.projectName ?? existing.projectName,
-    programCode: input.programCode ?? existing.programCode,
+    programCode: existing.programCode ?? input.programCode,
     inviteLink: input.inviteLink ?? existing.inviteLink,
     supabaseGroupId: input.supabaseGroupId ?? existing.supabaseGroupId,
     payload: input.payload,
