@@ -10,7 +10,7 @@ export class RosterGroupError extends Error {
 export interface CreateRosterRequest {
   intakeRowIds: string[];
   primaryIntakeRowId: string;
-  programCode: 'PPP' | 'RBP' | 'CMP';
+  programCode: 'PPP' | 'RBP' | 'CMP' | 'ENC';
   projectName?: string;
 }
 

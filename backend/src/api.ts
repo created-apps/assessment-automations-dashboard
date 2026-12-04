@@ -47,6 +47,7 @@ function toApiCase(c: db.GroupCase) {
     parent_email: c.parentEmail,
     project_name: c.projectName,
     program_code: c.programCode,
+    program_label: c.programLabel,
     poc_owner_id: c.pocOwnerId,
     source: c.source,
     sheet_row: c.sheetRow,
@@ -167,6 +168,7 @@ api.get('/intake-students', async (_req, res) => {
       parent_phone: student.parentPhone,
       project_name: student.projectName,
       program_code: student.programCode,
+      program_label: student.programLabel,
       created_at: student.createdAt.toISOString(),
     })));
   } catch (err) {
@@ -177,11 +179,14 @@ api.get('/intake-students', async (_req, res) => {
 const createRosterSchema = z.object({
   intake_row_ids: z.array(z.string().uuid()).min(1),
   primary_intake_row_id: z.string().uuid(),
-  program_code: z.enum(['PPP', 'RBP', 'CMP']),
+  program_code: z.enum(['PPP', 'RBP', 'CMP', 'ENC']),
   project_name: z.string().trim().optional(),
 }).refine((body) => body.intake_row_ids.includes(body.primary_intake_row_id), {
   message: 'Primary student must be selected',
   path: ['primary_intake_row_id'],
+}).refine((body) => body.program_code !== 'ENC' || body.intake_row_ids.length >= 2, {
+  message: 'ENC project groups require at least two students',
+  path: ['intake_row_ids'],
 });
 
 api.post('/intake-rosters', async (req, res) => {
@@ -294,11 +299,11 @@ api.get('/poc-owners', async (_req, res) => {
   }
 });
 
-const programmeSchema = z.object({ program_code: z.enum(['PPP', 'RBP', 'CMP']) });
+const programmeSchema = z.object({ program_code: z.enum(['PPP', 'RBP', 'CMP', 'ENC']) });
 
 api.put('/cases/:id/programme', async (req, res) => {
   const parsed = programmeSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Programme must be PPP, RBP, or CMP' });
+  if (!parsed.success) return res.status(400).json({ error: 'Programme must be PPP, RBP, CMP, or ENC' });
   try {
     const found = await db.findCaseById(req.params.id);
     if (!found) return res.status(404).json({ error: 'case not found' });

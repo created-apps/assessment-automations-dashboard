@@ -21,7 +21,7 @@ import { createIntakeRoster } from "@/lib/api"
 import type { IntakeStudent } from "@/lib/types"
 import { useIntakeStudents } from "@/hooks/use-data"
 
-type Program = "PPP" | "RBP" | "CMP"
+type Program = "PPP" | "RBP" | "CMP" | "ENC"
 
 export function IntakeRosterView() {
   const canCreate = useCanSendActions()
@@ -39,6 +39,14 @@ export function IntakeRosterView() {
     selectedRows.map((student) => student.program_code).filter(Boolean),
   )
   const hasProgramConflict = fixedPrograms.size > 1
+  const encLabels = new Set(
+    selectedRows
+      .filter((student) => student.program_code === "ENC")
+      .map((student) => student.program_label)
+      .filter(Boolean),
+  )
+  const hasEncLabelConflict = program === "ENC" && encLabels.size > 1
+  const encNeedsMoreStudents = program === "ENC" && selected.length < 2
 
   React.useEffect(() => {
     if (fixedPrograms.size === 1) setProgram([...fixedPrograms][0] as Program)
@@ -71,7 +79,10 @@ export function IntakeRosterView() {
   }
 
   async function createGroup() {
-    if (!primary || !program || selected.length === 0 || hasProgramConflict) return
+    if (
+      !primary || !program || selected.length === 0 || hasProgramConflict ||
+      hasEncLabelConflict || encNeedsMoreStudents
+    ) return
     setPending(true)
     try {
       const result = await createIntakeRoster({
@@ -147,7 +158,11 @@ export function IntakeRosterView() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{student.student_name}</span>
-                      {student.program_code ? <Badge variant="outline">{student.program_code}</Badge> : null}
+                      {student.program_code ? (
+                        <Badge variant="outline">
+                          {student.program_label ?? student.program_code}
+                        </Badge>
+                      ) : null}
                       <span className="text-xs text-muted-foreground">row {student.row_number}</span>
                     </div>
                     <p className="truncate text-sm text-muted-foreground">
@@ -199,11 +214,18 @@ export function IntakeRosterView() {
                   <SelectItem value="PPP">PPP</SelectItem>
                   <SelectItem value="RBP">RBP</SelectItem>
                   <SelectItem value="CMP">CMP</SelectItem>
+                  <SelectItem value="ENC">ENC</SelectItem>
                 </SelectContent>
               </Select>
             </label>
             {hasProgramConflict ? (
               <p className="text-sm text-destructive">Selected students have conflicting programme codes.</p>
+            ) : null}
+            {hasEncLabelConflict ? (
+              <p className="text-sm text-destructive">ENC students must belong to the same specific programme.</p>
+            ) : null}
+            {encNeedsMoreStudents ? (
+              <p className="text-sm text-destructive">ENC project groups require at least two students.</p>
             ) : null}
 
             <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -217,7 +239,10 @@ export function IntakeRosterView() {
 
             <Button
               onClick={createGroup}
-              disabled={!canCreate || pending || !primary || !program || selected.length === 0 || hasProgramConflict}
+              disabled={
+                !canCreate || pending || !primary || !program || selected.length === 0 ||
+                hasProgramConflict || hasEncLabelConflict || encNeedsMoreStudents
+              }
             >
               {pending ? <Spinner data-icon="inline-start" /> : null}
               Create shared group

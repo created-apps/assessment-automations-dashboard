@@ -79,6 +79,7 @@ export type ActionKind =
   | 'INTRODUCE_SRM';
 
 export type ActionStatus = 'PENDING' | 'OK' | 'FAILED';
+export type ProgramCode = 'PPP' | 'RBP' | 'CMP' | 'ENC';
 
 export interface GroupCase {
   id: string;
@@ -91,7 +92,9 @@ export interface GroupCase {
   parentPhone: string | null;
   parentEmail: string | null;
   projectName: string | null;
-  programCode: 'PPP' | 'RBP' | 'CMP' | null;
+  programCode: ProgramCode | null;
+  /** Specific ENC label retained in the intake payload; code remains ENC. */
+  programLabel: string | null;
   /** Cosmic poc_owners.id. First assignment wins and is immutable. */
   pocOwnerId: string | null;
   source: string | null;
@@ -208,7 +211,8 @@ export interface IntakeStudent {
   parentEmail: string | null;
   parentPhone: string | null;
   projectName: string | null;
-  programCode: 'PPP' | 'RBP' | 'CMP' | null;
+  programCode: ProgramCode | null;
+  programLabel: string | null;
   createdAt: Date;
 }
 
@@ -224,7 +228,8 @@ interface IntakeStudentRow {
   parent_email: string | null;
   parent_phone: string | null;
   project_name: string | null;
-  program_code: 'PPP' | 'RBP' | 'CMP' | null;
+  program_code: ProgramCode | null;
+  raw: unknown;
   created_at: string;
 }
 
@@ -256,7 +261,7 @@ interface GroupCaseRow {
   parent_phone: string | null;
   parent_email: string | null;
   project_name: string | null;
-  program_code: 'PPP' | 'RBP' | 'CMP' | null;
+  program_code: ProgramCode | null;
   poc_owner_id: string | null;
   source: string | null;
   sheet_row: number | null;
@@ -326,6 +331,9 @@ const date = (value: string | null | undefined): Date | null =>
   value === null || value === undefined ? null : new Date(value);
 
 function toCase(row: GroupCaseRow): GroupCase {
+  const payload = row.payload && typeof row.payload === 'object' && !Array.isArray(row.payload)
+    ? row.payload as Record<string, unknown>
+    : {};
   return {
     id: row.id,
     chatId: row.chat_id,
@@ -338,6 +346,10 @@ function toCase(row: GroupCaseRow): GroupCase {
     parentEmail: row.parent_email,
     projectName: row.project_name,
     programCode: row.program_code ?? null,
+    programLabel:
+      typeof payload.program_label === 'string' && payload.program_label.trim()
+        ? payload.program_label.trim()
+        : row.program_code ?? null,
     pocOwnerId: row.poc_owner_id ?? null,
     source: row.source,
     sheetRow: row.sheet_row,
@@ -615,13 +627,31 @@ export async function listAvailableIntakeStudents(): Promise<IntakeStudent[]> {
   const params = new URLSearchParams({
     select:
       'id,sheet_id,sheet_tab,row_number,student_name,student_email,student_phone,' +
-      'parent_name,parent_email,parent_phone,project_name,program_code,created_at',
+      'parent_name,parent_email,parent_phone,project_name,program_code,raw,created_at',
     association_status: 'eq.AVAILABLE',
     outcome: 'eq.STAGED',
     order: 'created_at.asc',
   });
   const rows = await call<IntakeStudentRow[]>('GET', `/intake_rows?${params}`);
-  return rows.map((row) => ({
+  return rows.map((row) => {
+    const raw = row.raw && typeof row.raw === 'object' && !Array.isArray(row.raw)
+      ? row.raw as Record<string, unknown>
+      : {};
+    const rawProgramme = String(raw['Program Type(s)'] ?? '').replace(/\s/g, '').toUpperCase();
+    const encLabels: Record<string, string> = {
+      ENCMC: 'MagniClean – ENCMC',
+      ENCFS: 'FarmSoap – ENCFS',
+      ENCSM: 'SpellMotion – ENCSM',
+      ENCSC: 'SoundCipher – ENCSC',
+      ENCRIQ: 'ReflectIQ – ENCRIQ',
+      ENCMM: 'MindMusic – ENCMM',
+      ENCMT: 'MandiMitra – ENCMT',
+      ENCTW: 'TradeWars – ENCTW',
+    };
+    const programLabel = row.program_code === 'ENC'
+      ? Object.entries(encLabels).find(([code]) => rawProgramme.includes(code))?.[1] ?? 'ENC'
+      : row.program_code;
+    return {
     id: row.id,
     sheetId: row.sheet_id,
     sheetTab: row.sheet_tab,
@@ -634,8 +664,10 @@ export async function listAvailableIntakeStudents(): Promise<IntakeStudent[]> {
     parentPhone: row.parent_phone,
     projectName: row.project_name,
     programCode: row.program_code,
+    programLabel,
     createdAt: new Date(row.created_at),
-  }));
+    };
+  });
 }
 
 /** Actions for one case, newest first. */
@@ -677,7 +709,7 @@ export interface NewCase {
   parentPhone?: string | null;
   parentEmail?: string | null;
   projectName?: string | null;
-  programCode?: 'PPP' | 'RBP' | 'CMP' | null;
+  programCode?: ProgramCode | null;
   source?: string | null;
   sheetRow?: number | null;
   groupRequestId?: string | null;
@@ -730,7 +762,7 @@ export interface CasePatch {
   parentPhone?: string | null;
   parentEmail?: string | null;
   projectName?: string | null;
-  programCode?: 'PPP' | 'RBP' | 'CMP' | null;
+  programCode?: ProgramCode | null;
   pocOwnerId?: string | null;
   /** Corrected when a sheet read finds the student's email on another row. */
   sheetRow?: number | null;
@@ -1436,7 +1468,7 @@ export interface SheetSyncCase {
   sheetRow: number;
   groupName: string;
   studentName: string;
-  programCode: 'PPP' | 'RBP' | 'CMP' | null;
+  programCode: ProgramCode | null;
   /** What the row is checked against before its values are believed. */
   studentEmail: string | null;
   /** The three things that say whether a mentor has already been dealt with. */
@@ -1473,7 +1505,7 @@ export async function listCasesForSheetSync(): Promise<SheetSyncCase[]> {
       group_name: string;
       student_name: string;
       student_email: string | null;
-      program_code: 'PPP' | 'RBP' | 'CMP' | null;
+      program_code: ProgramCode | null;
       stage: CaseStage;
       mentor_name: string | null;
       mentor_intro_sent_at: string | null;

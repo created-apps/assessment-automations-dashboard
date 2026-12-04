@@ -89,7 +89,7 @@ function questionHtml(
     ['Email', groupCase.studentEmail],
     ['Phone', groupCase.studentPhone],
     ['Parent', [groupCase.parentName, groupCase.parentEmail, groupCase.parentPhone].filter(Boolean).join(' · ')],
-    ['Programme', groupCase.programCode],
+    ['Programme', groupCase.programLabel ?? groupCase.programCode],
     ['Project', groupCase.projectName],
     ['WhatsApp group', groupCase.groupName],
   ].filter(([, value]) => value).map(([label, value]) =>

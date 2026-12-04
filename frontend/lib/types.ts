@@ -19,7 +19,8 @@ export interface GroupCase {
   parent_phone: string | null
   parent_email: string | null
   project_name: string | null
-  program_code: "PPP" | "RBP" | "CMP" | null
+  program_code: "PPP" | "RBP" | "CMP" | "ENC" | null
+  program_label: string | null
   poc_owner_id: string | null
   source: string | null
   sheet_row: number | null
@@ -81,7 +82,8 @@ export interface IntakeStudent {
   parent_email: string | null
   parent_phone: string | null
   project_name: string | null
-  program_code: "PPP" | "RBP" | "CMP" | null
+  program_code: "PPP" | "RBP" | "CMP" | "ENC" | null
+  program_label: string | null
   created_at: string
 }
 

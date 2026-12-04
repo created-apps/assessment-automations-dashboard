@@ -49,8 +49,10 @@ export function ActionsBar({
   const actions = [
     {
       id: "programme" as const,
-      label: groupCase.program_code ? `Programme: ${groupCase.program_code}` : "Choose programme",
-      description: programmeLocked ? "Locked after permanent POC assignment" : "Set PPP, RBP, or CMP",
+      label: groupCase.program_code
+        ? `Programme: ${groupCase.program_label ?? groupCase.program_code}`
+        : "Choose programme",
+      description: programmeLocked ? "Locked after permanent POC assignment" : "Set PPP, RBP, CMP, or ENC",
       icon: GraduationCap,
       disabledReason: programmeLocked ? "The programme is locked after the permanent POC assignment" : null,
     },

@@ -87,7 +87,7 @@ export function DetailView({ id }: { id: string }) {
   }
 
   const meta = [
-    { icon: Hash, label: "Programme", value: groupCase.program_code },
+    { icon: Hash, label: "Programme", value: groupCase.program_label ?? groupCase.program_code },
     { icon: Briefcase, label: "Project", value: groupCase.project_name },
     { icon: Hash, label: "Source", value: groupCase.source },
     {

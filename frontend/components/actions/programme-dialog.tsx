@@ -18,7 +18,7 @@ export function ProgrammeDialog({ groupCase, open, onOpenChange, onDone }: {
   onOpenChange: (open: boolean) => void
   onDone: () => void
 }) {
-  const [value, setValue] = React.useState<"PPP" | "RBP" | "CMP" | null>(null)
+  const [value, setValue] = React.useState<"PPP" | "RBP" | "CMP" | "ENC" | null>(null)
   const [pending, setPending] = React.useState(false)
   React.useEffect(() => { if (open) setValue(groupCase.program_code) }, [open, groupCase.program_code])
 
@@ -45,12 +45,13 @@ export function ProgrammeDialog({ groupCase, open, onOpenChange, onDone }: {
       </DialogHeader>
       <Field>
         <FieldLabel>Programme code</FieldLabel>
-        <Select value={value ?? undefined} onValueChange={(v) => setValue(v as "PPP" | "RBP" | "CMP")}>
-          <SelectTrigger className="w-full"><SelectValue placeholder="Select PPP, RBP, or CMP" /></SelectTrigger>
+        <Select value={value ?? undefined} onValueChange={(v) => setValue(v as "PPP" | "RBP" | "CMP" | "ENC")}>
+          <SelectTrigger className="w-full"><SelectValue placeholder="Select PPP, RBP, CMP, or ENC" /></SelectTrigger>
           <SelectContent><SelectGroup>
             <SelectItem value="PPP">PPP</SelectItem>
             <SelectItem value="RBP">RBP</SelectItem>
             <SelectItem value="CMP">CMP</SelectItem>
+            <SelectItem value="ENC">ENC</SelectItem>
           </SelectGroup></SelectContent>
         </Select>
         <FieldDescription>

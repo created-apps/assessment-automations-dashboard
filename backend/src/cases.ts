@@ -25,7 +25,8 @@ export interface IntakeInput {
   parentPhone?: string | null;
   parentEmail?: string | null;
   projectName?: string | null;
-  programCode?: 'PPP' | 'RBP' | 'CMP' | null;
+  programCode?: db.ProgramCode | null;
+  programLabel?: string | null;
   source?: string | null;
   sheetRow?: number | null;
   groupRequestId?: string | null;
@@ -348,7 +349,7 @@ export async function performAction(
 
   if (!live.programCode) {
     throw new Rejected(
-      `Choose PPP, RBP, or CMP for ${live.groupName} before continuing.`
+      `Choose PPP, RBP, CMP, or ENC for ${live.groupName} before continuing.`
     );
   }
   if (live.programCode === 'CMP' && action.kind === 'ADD_MENTOR') {

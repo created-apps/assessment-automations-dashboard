@@ -109,7 +109,7 @@ export function listIntakeStudents(): Promise<IntakeStudent[]> {
 export function createIntakeRoster(body: {
   intake_row_ids: string[]
   primary_intake_row_id: string
-  program_code: "PPP" | "RBP" | "CMP"
+  program_code: "PPP" | "RBP" | "CMP" | "ENC"
   project_name?: string
 }): Promise<{
   case_registered: boolean
@@ -133,7 +133,7 @@ export function listPocOwners(): Promise<PocOwner[]> {
 
 export function setProgramme(
   caseId: string,
-  programCode: "PPP" | "RBP" | "CMP",
+  programCode: "PPP" | "RBP" | "CMP" | "ENC",
 ): Promise<GroupCase> {
   return request<GroupCase>(`/api/cases/${encodeURIComponent(caseId)}/programme`, {
     method: "PUT",
