@@ -10,6 +10,9 @@ import type {
   PocOwner,
   ProjectSetup,
   QueuedAction,
+  ManualStudentInput,
+  ManualStudentPreview,
+  ManualStudentRequestStatus,
 } from "./types"
 
 /**
@@ -121,6 +124,22 @@ export function createIntakeRoster(body: {
     method: "POST",
     body: JSON.stringify(body),
   })
+}
+
+export function previewManualStudent(body: ManualStudentInput): Promise<ManualStudentPreview> {
+  return request<ManualStudentPreview>("/api/manual-students/preview", { method: "POST", body: JSON.stringify(body) })
+}
+
+export function createManualStudent(body: ManualStudentInput): Promise<ManualStudentRequestStatus> {
+  return request<ManualStudentRequestStatus>("/api/manual-students", { method: "POST", body: JSON.stringify(body) })
+}
+
+export function listManualStudents(): Promise<ManualStudentRequestStatus[]> {
+  return request<ManualStudentRequestStatus[]>("/api/manual-students")
+}
+
+export function retryManualStudent(id: string): Promise<ManualStudentRequestStatus> {
+  return request<ManualStudentRequestStatus>(`/api/manual-students/${encodeURIComponent(id)}/retry`, { method: "POST" })
 }
 
 export function listMentors(): Promise<Mentor[]> {

@@ -87,6 +87,49 @@ export interface IntakeStudent {
   created_at: string
 }
 
+export interface ManualStudentInput {
+  student_name: string
+  student_email: string
+  student_phone: string
+  parent_name: string
+  parent_email: string
+  parent_phone: string
+  program_code: "PPP" | "RBP" | "CMP" | "ENC"
+  program_label: string
+  project_name: string
+  project_title: string
+  project_description: string
+  curriculum_subject: string
+  poc_owner_id: string
+  mentor_name?: string
+  research_mentor_name?: string
+  group_exists: boolean
+  whatsapp_jid?: string
+  is_primary: boolean
+}
+
+export interface ManualStudentPreview {
+  blocked: boolean
+  conflicts: string[]
+  checks: Record<string, unknown>
+  integration_errors?: string[]
+}
+
+export interface ManualStudentRequestStatus {
+  id: string
+  status: string
+  intakeRowId: string | null
+  chatId: string | null
+  assessment: string
+  whatsapp: string
+  sync: string
+  cosmic: string
+  attempts: number
+  lastError: string | null
+  createdAt: string
+  payload: ManualStudentInput & { actor: string }
+}
+
 export type ActionKind =
   | "ADD_MENTOR"
   | "CS_ASSESSMENT"

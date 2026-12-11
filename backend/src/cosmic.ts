@@ -53,3 +53,38 @@ export async function listPocOwners(): Promise<PocOwner[]> {
     .filter((row) => row.active !== false && ALLOWED.has(row.name.trim().split(/\s+/)[0]!.toLowerCase()))
     .map((row) => ({ id: row.id, name: row.name, email: row.email ?? null }));
 }
+
+export interface CosmicIdentityCheck {
+  matches: Array<{ id: string; email: string | null; phone: string | null; name: string }>;
+  reusable: boolean;
+  splitIdentity: boolean;
+  nonStudentUsers: Array<{ id: string; email: string; role: string }>;
+  blocked: boolean;
+}
+
+const phoneDigits = (value: unknown) => String(value ?? '').replace(/\D/g, '');
+
+/** Read-only preflight. Actual student creation remains in project setup. */
+export async function inspectStudentIdentity(email: string, phone: string): Promise<CosmicIdentityCheck> {
+  const params = new URLSearchParams({ email: email.trim(), phone: phoneDigits(phone) });
+  const result = await get(`/students/identity-check?${params}`) as {
+    matches?: Array<{ id: string; email?: string | null; phone?: string | null; whatsapp_phone?: string | null; first_name?: string | null; last_name?: string | null }>;
+    reusable?: boolean;
+    split_identity?: boolean;
+    non_student_users?: Array<{ id: string; email: string; role: string }>;
+    blocked?: boolean;
+  };
+  const rows = result.matches ?? [];
+  return {
+    matches: rows.map((row) => ({
+      id: row.id,
+      email: row.email ?? null,
+      phone: row.phone ?? row.whatsapp_phone ?? null,
+      name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email || row.id,
+    })),
+    reusable: Boolean(result.reusable),
+    splitIdentity: Boolean(result.split_identity),
+    nonStudentUsers: result.non_student_users ?? [],
+    blocked: Boolean(result.blocked),
+  };
+}

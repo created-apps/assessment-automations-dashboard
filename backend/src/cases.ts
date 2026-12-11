@@ -36,6 +36,8 @@ export interface IntakeInput {
   driveFolderId?: string | null;
   driveFolderUrl?: string | null;
   payload: unknown;
+  /** Append a manually-added student without replacing the case's primary identity. */
+  preserveExistingIdentity?: boolean;
 }
 
 function summarise(c: GroupCase): templates.CaseSummary {
@@ -62,6 +64,7 @@ export interface OpenCaseResult {
 
 /** The fields a replayed or upgraded intake refreshes on an existing case. */
 function refreshedFields(input: IntakeInput, existing: GroupCase) {
+  const preserve = input.preserveExistingIdentity;
   return {
     // A case's programme and name are fixed once known. One student can run
     // several programmes, each in its own case, so a replayed or repeated
@@ -69,13 +72,13 @@ function refreshedFields(input: IntakeInput, existing: GroupCase) {
     // case after one of its students. The dashboard's programme action is the
     // only way to change a programme (and it refuses once a POC is chosen).
     groupName: existing.groupName || input.groupName,
-    studentName: input.studentName,
-    studentPhone: input.studentPhone ?? existing.studentPhone,
-    studentEmail: input.studentEmail ?? existing.studentEmail,
-    parentName: input.parentName ?? existing.parentName,
-    parentPhone: input.parentPhone ?? existing.parentPhone,
-    parentEmail: input.parentEmail ?? existing.parentEmail,
-    projectName: input.projectName ?? existing.projectName,
+    studentName: preserve ? existing.studentName : input.studentName,
+    studentPhone: preserve ? existing.studentPhone : input.studentPhone ?? existing.studentPhone,
+    studentEmail: preserve ? existing.studentEmail : input.studentEmail ?? existing.studentEmail,
+    parentName: preserve ? existing.parentName : input.parentName ?? existing.parentName,
+    parentPhone: preserve ? existing.parentPhone : input.parentPhone ?? existing.parentPhone,
+    parentEmail: preserve ? existing.parentEmail : input.parentEmail ?? existing.parentEmail,
+    projectName: preserve ? existing.projectName ?? input.projectName : input.projectName ?? existing.projectName,
     programCode: existing.programCode ?? input.programCode,
     inviteLink: input.inviteLink ?? existing.inviteLink,
     supabaseGroupId: input.supabaseGroupId ?? existing.supabaseGroupId,

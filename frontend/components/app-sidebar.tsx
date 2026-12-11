@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutGridIcon, UsersRoundIcon, MessageCircleIcon, UserRoundPlusIcon } from "lucide-react"
+import { LayoutGridIcon, UsersRoundIcon, MessageCircleIcon, UserRoundPlusIcon, UserPlusIcon } from "lucide-react"
 
 import {
   Sidebar,
@@ -22,6 +22,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 const NAV = [
   { title: "Groups", href: "/", icon: LayoutGridIcon },
   { title: "Intake", href: "/intake", icon: UserRoundPlusIcon },
+  { title: "Add a student", href: "/add-student", icon: UserPlusIcon, adminOnly: true },
   { title: "Mentors", href: "/mentors", icon: UsersRoundIcon },
 ]
 
@@ -47,7 +48,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Operations</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV.map((item) => {
+              {NAV.filter((item) => !item.adminOnly || user?.role === "admin").map((item) => {
                 const active =
                   item.href === "/"
                     ? pathname === "/" || pathname.startsWith("/groups")

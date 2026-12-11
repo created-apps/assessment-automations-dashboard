@@ -213,6 +213,118 @@ api.post('/intake-rosters', async (req, res) => {
   }
 });
 
+const manualStudentSchema = z.object({
+  student_name: z.string().trim().min(1), student_email: z.string().trim().email(), student_phone: z.string().trim().min(8),
+  parent_name: z.string().trim().min(1), parent_email: z.string().trim().email(), parent_phone: z.string().trim().min(8),
+  program_code: z.enum(['PPP', 'RBP', 'CMP', 'ENC']), program_label: z.string().trim().min(1),
+  project_name: z.string().trim().min(1), project_title: z.string().trim().min(1),
+  project_description: z.string().trim().min(1).max(4000), curriculum_subject: z.string().trim().min(1),
+  poc_owner_id: z.string().uuid(), mentor_name: z.string().trim().optional(), research_mentor_name: z.string().trim().optional(),
+  group_exists: z.boolean(), whatsapp_jid: z.string().trim().optional(), is_primary: z.boolean(), actor: z.string().trim().min(1),
+});
+
+function splitCaseIdentity(rows: db.CaseStudent[], role: 'student' | 'parent', email: string, phone: string): boolean {
+  const digits = phone.replace(/\D/g, '');
+  const emailIds = new Set(rows.filter((row) =>
+    String(role === 'student' ? row.studentEmail : row.parentEmail).toLowerCase() === email.trim().toLowerCase()
+  ).map((row) => row.id));
+  const phoneIds = new Set(rows.filter((row) =>
+    String(role === 'student' ? row.studentPhone : row.parentPhone).replace(/\D/g, '') === digits
+  ).map((row) => row.id));
+  return emailIds.size > 0 && phoneIds.size > 0 && [...phoneIds].every((id) => !emailIds.has(id));
+}
+
+async function assessmentIdentityChecks(input: z.infer<typeof manualStudentSchema>) {
+  const [students, parents, groupCase] = await Promise.all([
+    db.findCaseStudentsByIdentity('student', input.student_email, input.student_phone),
+    db.findCaseStudentsByIdentity('parent', input.parent_email, input.parent_phone),
+    input.group_exists && input.whatsapp_jid ? db.findCaseByChatId(input.whatsapp_jid) : Promise.resolve(null),
+  ]);
+  const groupRoster = groupCase ? await db.listCaseStudents(groupCase.id) : [];
+  const conflicts = [
+    ...(splitCaseIdentity(students, 'student', input.student_email, input.student_phone)
+      ? ['Assessment case student email and phone belong to different identities'] : []),
+    ...(splitCaseIdentity(parents, 'parent', input.parent_email, input.parent_phone)
+      ? ['Assessment case parent email and phone belong to different identities'] : []),
+    ...(input.program_code === 'ENC' && input.group_exists && groupRoster.length < 1
+      ? ['ENC can only be added to an existing group that already has another roster student'] : []),
+  ];
+  return { students, parents, group_case_id: groupCase?.id ?? null, group_roster_count: groupRoster.length, conflicts };
+}
+
+api.post('/manual-students/preview', async (req, res) => {
+  const parsed = manualStudentSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid student details', issues: parsed.error.issues });
+  try {
+    const preview = await rosters.previewManualStudent(parsed.data) as {
+      blocked?: boolean; conflicts?: string[]; checks?: Record<string, unknown>; integration_errors?: string[];
+    };
+    const assessment = await assessmentIdentityChecks(parsed.data);
+    preview.checks = { ...(preview.checks ?? {}), assessment_cases: assessment };
+    if (assessment.conflicts.length > 0) {
+      preview.blocked = true;
+      preview.conflicts = [...(preview.conflicts ?? []), ...assessment.conflicts];
+    }
+    try {
+      const identity = await cosmic.inspectStudentIdentity(parsed.data.student_email, parsed.data.student_phone);
+      preview.checks = { ...(preview.checks ?? {}), cosmic: identity };
+      if (identity.blocked) {
+        preview.blocked = true;
+        preview.conflicts = [
+          ...(preview.conflicts ?? []),
+          ...(identity.splitIdentity ? ['COSMIC email and phone belong to different students'] : []),
+          ...(identity.nonStudentUsers.length > 0 ? ['COSMIC email already belongs to a non-student account'] : []),
+        ];
+      }
+    } catch (err) {
+      preview.integration_errors = [...(preview.integration_errors ?? []), `COSMIC: ${err instanceof Error ? err.message : String(err)}`];
+      preview.checks = { ...(preview.checks ?? {}), cosmic: { state: 'UNAVAILABLE', creation: 'DEFERRED_TO_POC_PROJECT_GATE' } };
+    }
+    return res.json(preview);
+  } catch (err) { return fail(res, err); }
+});
+
+api.post('/manual-students', async (req, res) => {
+  const parsed = manualStudentSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid student details', issues: parsed.error.issues });
+  try {
+    const assessment = await assessmentIdentityChecks(parsed.data);
+    if (assessment.conflicts.length > 0) return res.status(409).json({ error: assessment.conflicts.join('; ') });
+    try {
+      const identity = await cosmic.inspectStudentIdentity(parsed.data.student_email, parsed.data.student_phone);
+      if (identity.blocked) return res.status(409).json({ error: 'COSMIC identity is blocked by a split identity or non-student account; manual review is required.' });
+    } catch (err) {
+      // The intake service persists a retryable request. COSMIC creation is
+      // gated later, so an unavailable preflight must not lose this student.
+      console.warn('COSMIC manual-student preflight unavailable:', err);
+    }
+    return res.status(201).json(await rosters.createManualStudent(parsed.data));
+  } catch (err) { return fail(res, err); }
+});
+
+api.get('/manual-students', async (_req, res) => {
+  try {
+    const rows = await rosters.listManualStudents();
+    const enriched = await Promise.all(rows.map(async (row) => {
+      const chatId = typeof row.chatId === 'string' ? row.chatId : null;
+      if (!chatId) return { ...row, cosmic: 'WAITING_FOR_GROUP', case_id: null };
+      const groupCase = await db.findCaseByChatId(chatId);
+      if (!groupCase) return { ...row, cosmic: 'WAITING_FOR_ASSESSMENT', case_id: null };
+      const setup = await db.findProjectSetup(groupCase.id);
+      let cosmicStatus = 'WAITING_FOR_POC_PROJECT';
+      if (!groupCase.pocOwnerId) cosmicStatus = 'WAITING_FOR_POC_OWNER';
+      else if (setup?.stepCosmicPocProject === 'OK') cosmicStatus = 'POC_PROJECT_READY';
+      else if (setup?.stepCosmicPocProject === 'FAILED') cosmicStatus = 'FAILED';
+      return { ...row, cosmic: cosmicStatus, case_id: groupCase.id };
+    }));
+    return res.json(enriched);
+  } catch (err) { return fail(res, err); }
+});
+
+api.post('/manual-students/:id/retry', async (req, res) => {
+  try { return res.json(await rosters.retryManualStudent(req.params.id)); } catch (err) { return fail(res, err); }
+});
+
 /**
  * The list view, with each group's most recent action folded in.
  *

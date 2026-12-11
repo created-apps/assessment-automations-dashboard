@@ -2,12 +2,13 @@ import express from 'express';
 import { z } from 'zod';
 import { config } from './config';
 import * as db from './db';
-import { openCase, registerCase } from './cases';
+import { openCase, performAction, registerCase } from './cases';
 import { api } from './api';
 import { startScheduler } from './scheduler';
 import { refreshMentors } from './mentors';
 import * as cosmic from './cosmic';
 import * as pocAssignment from './poc-assignment';
+import * as researchMentor from './research-mentor';
 
 const app = express();
 
@@ -96,11 +97,22 @@ const intakeSchema = z.object({
     parent_email: z.string().trim().optional(),
     is_primary: z.boolean(),
   })).min(1).optional(),
+  attach_to_existing_roster: z.boolean().optional(),
+  manual_setup: z.object({
+    actor: z.string().trim().min(1),
+    poc_owner_id: z.string().uuid(),
+    mentor_name: z.string().nullable(),
+    research_mentor_name: z.string().nullable(),
+    project_title: z.string().trim().min(1),
+    project_description: z.string().trim().min(1),
+    curriculum_subject: z.string().trim().min(1),
+  }).optional(),
 });
 
 async function saveIntakeRoster(
   caseId: string,
-  body: z.infer<typeof intakeSchema>
+  body: z.infer<typeof intakeSchema>,
+  caseCreated: boolean,
 ): Promise<void> {
   const roster = body.students?.length
     ? body.students.map((student) => ({
@@ -123,10 +135,65 @@ async function saveIntakeRoster(
         parentEmail: body.parent_email ?? null,
         isPrimary: true,
       }];
+  if (body.attach_to_existing_roster && !caseCreated) {
+    for (const student of roster) await db.addCaseStudent(caseId, student);
+    return;
+  }
+  if (body.attach_to_existing_roster && caseCreated && !roster.some((student) => student.isPrimary)) {
+    roster[0]!.isPrimary = true;
+  }
   if (roster.filter((student) => student.isPrimary).length !== 1) {
     throw new Error('Exactly one roster student must be primary');
   }
   await db.upsertCaseStudents(caseId, roster);
+}
+
+async function applyManualSetup(
+  caseId: string,
+  body: z.infer<typeof intakeSchema>,
+  joined: boolean,
+): Promise<void> {
+  const setup = body.manual_setup;
+  if (!setup) return;
+  let groupCase = await db.findCaseById(caseId);
+  if (!groupCase) return;
+
+  if (!groupCase.pocOwnerId) {
+    await pocAssignment.assignPocOwner({
+      caseId,
+      pocOwnerId: setup.poc_owner_id,
+      answeredBy: setup.actor,
+    });
+    groupCase = (await db.findCaseById(caseId)) ?? groupCase;
+  }
+  if (groupCase.programCode !== 'CMP') {
+    const existing = await db.findProjectSetup(caseId);
+    await db.upsertProjectSetup(caseId, {
+      projectTitle: existing?.projectTitle ?? setup.project_title,
+      projectDescription: existing?.projectDescription ?? setup.project_description,
+      curriculumSubject: existing?.curriculumSubject ?? setup.curriculum_subject,
+      submittedBy: existing?.submittedBy ?? setup.actor,
+    });
+  }
+  if (!joined) return;
+
+  groupCase = (await db.findCaseById(caseId)) ?? groupCase;
+  if (setup.mentor_name && groupCase.programCode !== 'CMP' && !groupCase.mentorName && !groupCase.pendingMentorName) {
+    await performAction({
+      case: groupCase,
+      action: { kind: 'ADD_MENTOR', mentor: setup.mentor_name },
+      actor: setup.actor,
+      idempotencyKey: `manual-student:${caseId}:mentor:${setup.mentor_name}`,
+    });
+  }
+  groupCase = (await db.findCaseById(caseId)) ?? groupCase;
+  if (groupCase.programCode === 'RBP' && setup.research_mentor_name &&
+      !groupCase.researchMentorName && !groupCase.pendingResearchMentorName) {
+    await researchMentor.assignResearchMentor({
+      caseId,
+      mentorName: setup.research_mentor_name,
+    });
+  }
 }
 
 /**
@@ -189,8 +256,10 @@ app.post('/group-registered', async (req, res) => {
       driveFolderId: body.drive_folder_id ?? null,
       driveFolderUrl: body.drive_folder_url ?? null,
       payload: body,
+      preserveExistingIdentity: body.attach_to_existing_roster ?? false,
     });
-    await saveIntakeRoster(result.case.id, body);
+    await saveIntakeRoster(result.case.id, body, result.created);
+    await applyManualSetup(result.case.id, body, false);
 
     return res.status(result.created ? 201 : 200).json({
       ok: true,
@@ -246,8 +315,10 @@ app.post('/group-created', async (req, res) => {
       supabaseGroupId: body.supabase_group_id ?? null,
       inviteLink: body.invite_link ?? null,
       payload: body,
+      preserveExistingIdentity: body.attach_to_existing_roster ?? false,
     });
-    await saveIntakeRoster(result.case.id, body);
+    await saveIntakeRoster(result.case.id, body, result.created);
+    await applyManualSetup(result.case.id, body, true);
 
     return res.status(result.created ? 201 : 200).json({
       ok: true,

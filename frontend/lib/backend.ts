@@ -7,6 +7,9 @@ import type {
   Mentor,
   PocOwner,
   ProjectSetup,
+  ManualStudentInput,
+  ManualStudentPreview,
+  ManualStudentRequestStatus,
   QueuedAction,
 } from "./types"
 
@@ -132,6 +135,22 @@ export function createIntakeRoster(body: {
   project_name?: string
 }): Promise<CreatedIntakeRoster> {
   return call<CreatedIntakeRoster>("/api/intake-rosters", { method: "POST", body })
+}
+
+export function previewManualStudent(body: ManualStudentInput & { actor: string }): Promise<ManualStudentPreview> {
+  return call<ManualStudentPreview>("/api/manual-students/preview", { method: "POST", body })
+}
+
+export function createManualStudent(body: ManualStudentInput & { actor: string }): Promise<ManualStudentRequestStatus> {
+  return call<ManualStudentRequestStatus>("/api/manual-students", { method: "POST", body })
+}
+
+export function listManualStudents(): Promise<ManualStudentRequestStatus[]> {
+  return call<ManualStudentRequestStatus[]>("/api/manual-students")
+}
+
+export function retryManualStudent(id: string): Promise<ManualStudentRequestStatus> {
+  return call<ManualStudentRequestStatus>(`/api/manual-students/${encodeURIComponent(id)}/retry`, { method: "POST" })
 }
 
 export function listMentors(): Promise<Mentor[]> {

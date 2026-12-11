@@ -540,6 +540,23 @@ export async function listCaseStudents(caseId: string): Promise<CaseStudent[]> {
   return rows.map(toCaseStudent);
 }
 
+export async function findCaseStudentsByIdentity(
+  role: 'student' | 'parent',
+  email: string,
+  phone: string,
+): Promise<CaseStudent[]> {
+  const digits = phone.replace(/\D/g, '');
+  const emailColumn = role === 'student' ? 'student_email' : 'parent_email';
+  const phoneColumn = role === 'student' ? 'student_phone' : 'parent_phone';
+  const params = new URLSearchParams({
+    select: '*',
+    status: 'eq.ACTIVE',
+    or: `(${emailColumn}.ilike.${email.trim()},${phoneColumn}.eq.${digits},${phoneColumn}.eq.+${digits})`,
+  });
+  const rows = await call<CaseStudentRow[]>('GET', `/case_students?${params}`);
+  return rows.map(toCaseStudent);
+}
+
 export interface CaseStudentInput {
   intakeRowId?: string | null;
   studentName: string;
@@ -600,6 +617,37 @@ export async function upsertCaseStudents(
         });
       }
     }
+  }
+  return listCaseStudents(caseId);
+}
+
+/** Append one manual roster student without clearing or replacing the primary. */
+export async function addCaseStudent(
+  caseId: string,
+  student: CaseStudentInput,
+  actor = 'assessment-manual'
+): Promise<CaseStudent[]> {
+  const body = {
+    case_id: caseId,
+    intake_row_id: student.intakeRowId ?? null,
+    student_name: student.studentName,
+    student_phone: student.studentPhone ?? null,
+    student_email: student.studentEmail ?? null,
+    parent_name: student.parentName ?? null,
+    parent_phone: student.parentPhone ?? null,
+    parent_email: student.parentEmail ?? null,
+    is_primary: false,
+    status: 'ACTIVE',
+    added_by: actor,
+    updated_at: new Date().toISOString(),
+  };
+  if (student.intakeRowId) {
+    await call<CaseStudentRow[]>('POST', '/case_students?on_conflict=case_id,intake_row_id', {
+      body,
+      prefer: 'resolution=merge-duplicates,return=representation',
+    });
+  } else {
+    await call<CaseStudentRow[]>('POST', '/case_students', { body, prefer: 'return=representation' });
   }
   return listCaseStudents(caseId);
 }
