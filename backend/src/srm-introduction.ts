@@ -7,8 +7,9 @@ import * as sync from './sync';
 const digits = (phone: string | null) => (phone ?? '').replace(/\D/g, '');
 
 export async function runSrmIntroductions() {
-  if (!sync.syncConfigured() || config.srm.people.some((srm) => !srm.phone)) {
-    return { skipped: 'SYNC and both SRM phone numbers must be configured' };
+  if (!sync.syncConfigured() || config.srm.people.some((srm) => !srm.phone) ||
+      !config.srm.riyaEmail || !config.srm.rashiEmail) {
+    return { skipped: 'SYNC, both SRM phone numbers, SRM_RIYA_EMAIL and SRM_RASHI_EMAIL must be configured' };
   }
   const candidates = await db.listSrmIntroductionCandidates();
   const byCase = new Map<string, db.CaseStudent[]>();

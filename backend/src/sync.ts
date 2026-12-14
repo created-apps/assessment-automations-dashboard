@@ -243,7 +243,12 @@ export type SrmAssignment = { student_id: string; srm_name: string | null; needs
 
 export function assignStudentSrms(groupId: string, studentIds: string[]): Promise<SrmAssignment[]> {
   return call('POST', '/rpc/assign_student_srms_round_robin', {
-    body: { p_group_id: groupId, p_students: studentIds },
+    body: {
+      p_group_id: groupId,
+      p_students: studentIds,
+      p_riya_email: config.srm.riyaEmail,
+      p_rashi_email: config.srm.rashiEmail,
+    },
   });
 }
 

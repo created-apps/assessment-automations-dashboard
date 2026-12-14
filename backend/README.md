@@ -196,11 +196,13 @@ npm run dev
 
 For automatic SRM introductions, apply
 [`sql/sync/001_student_srm_round_robin.sql`](sql/sync/001_student_srm_round_robin.sql)
-to the **SYNC** database, then apply
+and [`sql/sync/002_srm_dashboard_emails.sql`](sql/sync/002_srm_dashboard_emails.sql)
+to the **SYNC** database in order, then apply
 [`sql/017_auto_srm_introduction.sql`](sql/017_auto_srm_introduction.sql)
 to the **Assessment** database before deploying the backend. SYNC must already
-have its `set_student_srm` function and the Riya and Rashi SRM dashboard
-accounts. Set both existing SRM phone variables. The scheduler processes new
+have its `set_student_srm` function. Set `SRM_RIYA_EMAIL` and
+`SRM_RASHI_EMAIL` to the two SYNC dashboard account emails, along with both
+existing SRM phone variables. The scheduler processes new
 roster entries after the welcome and checks that the student's SYNC account
 was created after the SYNC migration. It updates SRM assignments before
 sending the WhatsApp introduction.

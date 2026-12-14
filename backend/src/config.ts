@@ -216,6 +216,8 @@ export const config = {
 
   srm: {
     people: srms(),
+    riyaEmail: optional('SRM_RIYA_EMAIL'),
+    rashiEmail: optional('SRM_RASHI_EMAIL'),
     meetLink: optional('SRM_MEET_LINK'),
     // Printed in the introduction as-is.
     workTimings: optional('SRM_WORK_TIMINGS') || '12:00 to 8:00 pm',
