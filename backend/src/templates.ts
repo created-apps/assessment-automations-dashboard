@@ -60,7 +60,7 @@ export function srmIntroduction(srm: { name: string; phone: string }, studentNam
     `I’ll be your point of contact for any program-related queries, updates, and ` +
     `coordination throughout your journey with us.\n\n` +
     `My contact number is ${srm.phone}.\n` +
-    `Work Days : Monday - Saturday`+
+    `Work Days : Monday - Saturday `+
     `Work Timings - ${config.srm.workTimings}.\n` +
     (config.srm.meetLink ? `You can book a call with this link : ${config.srm.meetLink}\n` : '') +
     `\n` +
