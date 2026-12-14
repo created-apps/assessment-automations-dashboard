@@ -12,6 +12,7 @@ import { runFirstClassChase } from './first-class';
 import { runAssessmentCompletions } from './assessment-completions';
 import { runPocAssignmentEmails } from './poc-assignment';
 import { runResearchMentorJoinCheck } from './research-mentor';
+import { runSrmIntroductions } from './srm-introduction';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -178,6 +179,7 @@ export function startScheduler() {
   // Drains the per-case action queues once a family has joined. Ticks often;
   // the pacing between two messages to the same group is QUEUE_GAP_SECONDS.
   schedule('action queue', config.jobs.queueCron, runQueue);
+  schedule('automatic SRM introductions', '*/5 * * * *', runSrmIntroductions);
 
   // Hourly: reads the assessment response sheets and announces in Slack when a
   // student has completed the CS or Prototyping form.

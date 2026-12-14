@@ -194,6 +194,17 @@ npm run dev
 
 ## Deployment
 
+For automatic SRM introductions, apply
+[`sql/sync/001_student_srm_round_robin.sql`](sql/sync/001_student_srm_round_robin.sql)
+to the **SYNC** database, then apply
+[`sql/017_auto_srm_introduction.sql`](sql/017_auto_srm_introduction.sql)
+to the **Assessment** database before deploying the backend. SYNC must already
+have its `set_student_srm` function and the Riya and Rashi SRM dashboard
+accounts. Set both existing SRM phone variables. The scheduler processes new
+roster entries after the welcome and checks that the student's SYNC account
+was created after the SYNC migration. It updates SRM assignments before
+sending the WhatsApp introduction.
+
 `railway.toml` builds and starts the service — no migration step, since the
 tables are created by hand once. **`numReplicas` must stay at 1**: the nudge
 cron ticks inside every replica, so a second one posts a duplicate reminder into

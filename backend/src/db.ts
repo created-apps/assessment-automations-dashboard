@@ -540,6 +540,33 @@ export async function listCaseStudents(caseId: string): Promise<CaseStudent[]> {
   return rows.map(toCaseStudent);
 }
 
+export async function listSrmIntroductionCandidates(): Promise<CaseStudent[]> {
+  const params = new URLSearchParams({
+    select: '*,group_cases!inner(stage,operations_stopped_at)',
+    status: 'eq.ACTIVE',
+    auto_srm_pending: 'eq.true',
+    'group_cases.stage': 'neq.AWAITING_JOIN',
+    'group_cases.operations_stopped_at': 'is.null',
+    or: `(auto_srm_retry_at.is.null,auto_srm_retry_at.lte.${new Date().toISOString()})`,
+    order: 'auto_srm_retry_at.asc.nullsfirst,added_at.asc,id.asc',
+    limit: '50',
+  });
+  return (await call<CaseStudentRow[]>('GET', `/case_students?${params}`)).map(toCaseStudent);
+}
+
+export async function rescheduleSrmIntroduction(studentId: string, retryAt: Date | null): Promise<void> {
+  await call('PATCH', `/case_students?id=eq.${encodeURIComponent(studentId)}&auto_srm_pending=eq.true`, {
+    body: retryAt ? { auto_srm_retry_at: retryAt.toISOString() } : { auto_srm_pending: false },
+    prefer: 'return=minimal',
+  });
+}
+
+export async function welcomePending(chatId: string): Promise<boolean> {
+  const params = new URLSearchParams({ select: 'welcome_sent_at', chat_id: `eq.${chatId}`, limit: '1' });
+  const rows = await call<{ welcome_sent_at: string | null }[]>('GET', `/group_requests?${params}`);
+  return Boolean(rows[0] && !rows[0].welcome_sent_at);
+}
+
 export async function findCaseStudentsByIdentity(
   role: 'student' | 'parent',
   email: string,
@@ -1118,6 +1145,15 @@ export async function findActionByKey(key: string): Promise<CaseAction | null> {
     limit: '1',
   });
   const rows = await call<CaseActionRow[]>('GET', `/case_actions?${params}`);
+  return rows[0] ? toAction(rows[0]) : null;
+}
+
+export async function reclaimFailedSrmIntroduction(key: string): Promise<CaseAction | null> {
+  const params = new URLSearchParams({ idempotency_key: `eq.${key}`, status: 'eq.FAILED' });
+  const rows = await call<CaseActionRow[]>('PATCH', `/case_actions?${params}`, {
+    body: { status: 'PENDING', error: null },
+    prefer: 'return=representation',
+  });
   return rows[0] ? toAction(rows[0]) : null;
 }
 

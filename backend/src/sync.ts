@@ -226,6 +226,33 @@ export async function findUserById(id: string): Promise<SyncUser | null> {
   return rows[0] ?? null;
 }
 
+export async function resolveSrmStudent(groupId: string, phone: string, email: string | null): Promise<string> {
+  const candidates = await call<{ user_id: string }[]>('GET',
+    `/user_group_memberships?select=user_id&group_id=eq.${encodeURIComponent(groupId)}&role=eq.student`);
+  const ids = [...new Set(candidates.map((row) => row.user_id))];
+  if (!ids.length) throw new Error('SYNC group has no student memberships yet');
+  const params = new URLSearchParams({ select: USER_COLUMNS, id: `in.(${ids.join(',')})`, role: 'eq.student' });
+  const users = await call<SyncUser[]>('GET', `/users?${params}`);
+  const matches = users.filter((user) => user.phone_number.replace(/\D/g, '') === phone ||
+    (email && normEmail(user.email ?? '') === normEmail(email)));
+  if (matches.length !== 1) throw new Error('Expected one SYNC student matching the roster member in this group');
+  return matches[0]!.id;
+}
+
+export type SrmAssignment = { student_id: string; srm_name: string | null; needs_intro: boolean };
+
+export function assignStudentSrms(groupId: string, studentIds: string[]): Promise<SrmAssignment[]> {
+  return call('POST', '/rpc/assign_student_srms_round_robin', {
+    body: { p_group_id: groupId, p_students: studentIds },
+  });
+}
+
+export async function finishStudentSrmIntro(groupId: string, studentId: string): Promise<void> {
+  await call('POST', '/rpc/finish_student_srm_intro', {
+    body: { p_group_id: groupId, p_student_id: studentId },
+  });
+}
+
 /**
  * Move a SYNC user onto a different number, found by the number they are on
  * now. Returns what happened, rather than throwing, because this runs as the

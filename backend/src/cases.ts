@@ -250,7 +250,7 @@ export type ActionInput =
   | { kind: 'CS_ASSESSMENT'; deadline: string }
   | { kind: 'PROTOTYPING_ASSESSMENT'; deadline: string }
   | { kind: 'SCHEDULE_MEETING'; host: string }
-  | { kind: 'INTRODUCE_SRM'; srm: string };
+  | { kind: 'INTRODUCE_SRM'; srm: string; studentName?: string };
 
 export interface PerformInput {
   case: GroupCase;
@@ -259,6 +259,8 @@ export interface PerformInput {
   actor?: string | null;
   /** One per confirmed dialog. A repeat is ignored rather than re-sent. */
   idempotencyKey?: string | null;
+  /** Only the automatic SRM job retries an explicit failed send. */
+  retryFailedSrmIntroduction?: boolean;
 }
 
 export interface PerformResult {
@@ -296,7 +298,7 @@ function describe(action: ActionInput): string {
     case 'SCHEDULE_MEETING':
       return `Schedule a meeting with ${action.host}`;
     case 'INTRODUCE_SRM':
-      return `Introduce SRM: ${action.srm}`;
+      return `Introduce SRM: ${action.srm}${action.studentName ? ` for ${action.studentName}` : ''}`;
   }
 }
 
@@ -350,7 +352,7 @@ export async function performAction(
     );
   }
 
-  if (!live.programCode) {
+  if (!live.programCode && !(input.retryFailedSrmIntroduction && action.kind === 'INTRODUCE_SRM')) {
     throw new Rejected(
       `Choose PPP, RBP, CMP, or ENC for ${live.groupName} before continuing.`
     );
@@ -359,13 +361,16 @@ export async function performAction(
     throw new Rejected('CMP students do not use the regular mentor flow.');
   }
 
-  const claimed = await db.claimAction({
+  let claimed = await db.claimAction({
     caseId: groupCase.id,
     kind: action.kind,
     command: describe(action),
     actor: input.actor ?? null,
     idempotencyKey: input.idempotencyKey ?? null,
   });
+  if (!claimed && input.retryFailedSrmIntroduction && action.kind === 'INTRODUCE_SRM' && input.idempotencyKey) {
+    claimed = await db.reclaimFailedSrmIntroduction(input.idempotencyKey);
+  }
 
   if (!claimed) {
     // The key was already used: this exact instruction has been carried out.
@@ -868,7 +873,7 @@ async function introduceSrm(
     );
   }
   const srm = findSrm(action.srm);
-  await periskope.sendMessage(groupCase.chatId, templates.srmIntroduction(srm));
+  await periskope.sendMessage(groupCase.chatId, templates.srmIntroduction(srm, action.studentName));
   return { updated: groupCase, detail: { srm: srm.name } };
 }
 
