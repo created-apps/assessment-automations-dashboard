@@ -220,7 +220,7 @@ export const config = {
     rashiEmail: optional('SRM_RASHI_EMAIL'),
     meetLink: optional('SRM_MEET_LINK'),
     // Printed in the introduction as-is.
-    workTimings: optional('SRM_WORK_TIMINGS') || '12:00 to 8:00 pm',
+    workTimings: optional('SRM_WORK_TIMINGS') || '12:00 to 7:00 pm',
   },
 
   curriculum: {
