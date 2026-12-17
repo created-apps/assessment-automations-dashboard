@@ -405,7 +405,7 @@ api.get('/mentors', (_req, res) => {
 
 api.get('/poc-owners', async (_req, res) => {
   try {
-    return res.json(await cosmic.listPocOwners());
+    return res.json((await cosmic.listPocOwners()).map(({ id, name, email }) => ({ id, name, email })));
   } catch (err) {
     return fail(res, err);
   }
@@ -445,10 +445,12 @@ api.post('/cases/:id/poc-owner', async (req, res) => {
       pocOwnerId: parsed.data.poc_owner_id,
       answeredBy: parsed.data.actor ?? 'dashboard',
     });
+    const inviteWarning = result.assigned ? await pocAssignment.sendPocGroupInvite(result.case, result.owner) : null;
     return res.status(result.assigned ? 201 : 409).json({
       case: toApiCase(result.case),
-      owner: result.owner,
+      owner: { id: result.owner.id, name: result.owner.name, email: result.owner.email },
       assigned: result.assigned,
+      ...(inviteWarning ? { invite_warning: inviteWarning } : {}),
       ...(result.assigned ? {} : { error: 'A POC owner was already assigned; the first entry is final.' }),
     });
   } catch (err) {

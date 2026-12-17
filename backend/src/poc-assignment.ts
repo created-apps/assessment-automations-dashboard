@@ -2,6 +2,24 @@ import { randomBytes } from 'node:crypto';
 import { config } from './config';
 import * as cosmic from './cosmic';
 import * as db from './db';
+import * as periskope from './periskope';
+
+export async function sendPocGroupInvite(groupCase: db.GroupCase, owner: cosmic.PocOwner): Promise<string | null> {
+  const phone = (owner.pocPhoneNumber ?? '').replace(/\D/g, '');
+  if (!phone) return 'POC assigned. Their COSMIC profile needs a WhatsApp phone number to send the invite.';
+  try {
+    const inviteLink = groupCase.inviteLink || await db.findGroupInviteLink(groupCase.chatId);
+    if (!inviteLink) return 'POC assigned. No WhatsApp invite link is saved for this group.';
+    await periskope.sendMessage(
+      `${phone}@c.us`,
+      `Hi ${owner.name}, you’ve been assigned as the POC for ${groupCase.groupName}. Join the WhatsApp group here: ${inviteLink}`
+    );
+    return null;
+  } catch (err) {
+    console.error(`[${groupCase.id}] POC group invite failed:`, err);
+    return 'POC assigned. WhatsApp could not send the group invite.';
+  }
+}
 
 const escapeHtml = (value: string): string => value
   .replaceAll('&', '&amp;')

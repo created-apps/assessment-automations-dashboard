@@ -175,7 +175,7 @@ export function assignPocOwner(
   caseId: string,
   pocOwnerId: string,
   actor: string,
-): Promise<{ case: GroupCase; owner: PocOwner; assigned: boolean }> {
+): Promise<{ case: GroupCase; owner: PocOwner; assigned: boolean; invite_warning?: string }> {
   return call(`/api/cases/${encodeURIComponent(caseId)}/poc-owner`, {
     method: "POST",
     body: { poc_owner_id: pocOwnerId, actor },

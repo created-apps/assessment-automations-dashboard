@@ -4,6 +4,7 @@ export interface PocOwner {
   id: string;
   name: string;
   email: string | null;
+  pocPhoneNumber?: string | null;
 }
 
 const ALLOWED = new Set(['aashna', 'dhruv', 'urja']);
@@ -47,11 +48,12 @@ export async function listPocOwners(): Promise<PocOwner[]> {
     id: string;
     name: string;
     email?: string | null;
+    poc_phone_number?: string | null;
     active?: boolean;
   }>;
   return rows
     .filter((row) => row.active !== false && ALLOWED.has(row.name.trim().split(/\s+/)[0]!.toLowerCase()))
-    .map((row) => ({ id: row.id, name: row.name, email: row.email ?? null }));
+    .map((row) => ({ id: row.id, name: row.name, email: row.email ?? null, pocPhoneNumber: row.poc_phone_number ?? null }));
 }
 
 export interface CosmicIdentityCheck {

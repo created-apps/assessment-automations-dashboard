@@ -567,6 +567,12 @@ export async function welcomePending(chatId: string): Promise<boolean> {
   return Boolean(rows[0] && !rows[0].welcome_sent_at);
 }
 
+export async function findGroupInviteLink(chatId: string): Promise<string | null> {
+  const params = new URLSearchParams({ select: 'invite_link', chat_id: `eq.${chatId}`, limit: '1' });
+  const rows = await call<{ invite_link: string | null }[]>('GET', `/group_requests?${params}`);
+  return rows[0]?.invite_link ?? null;
+}
+
 export async function findCaseStudentsByIdentity(
   role: 'student' | 'parent',
   email: string,

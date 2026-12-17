@@ -32,6 +32,7 @@ export function PocOwnerDialog({ groupCase, open, onOpenChange, onDone }: {
       toast.success(`${result.owner.name} assigned as POC owner`, {
         description: "This is final. The early Cosmic student and POC project setup will now run.",
       })
+      if (result.invite_warning) toast.warning(result.invite_warning)
       onOpenChange(false)
       onDone()
     } catch (err) {
