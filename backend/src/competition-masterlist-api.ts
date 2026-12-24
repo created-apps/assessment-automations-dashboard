@@ -6,7 +6,7 @@ export const competitionMasterlistApi = express.Router();
 const PREFIX = '/competition-masterlist';
 
 function fail(res: express.Response, error: unknown) {
-  if (error instanceof CosmicApiError && [409, 413, 422].includes(error.status)) {
+  if (error instanceof CosmicApiError && [404, 409, 413, 422].includes(error.status)) {
     return res.status(error.status).json({ error: error.message });
   }
   console.error('Cosmic masterlist request failed:', error);
@@ -17,6 +17,22 @@ competitionMasterlistApi.get('/', async (_req, res) => {
   try {
     const catalog = await cosmicRequest<Catalog>(PREFIX);
     return res.json(compareMasterlist(catalog));
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+competitionMasterlistApi.get('/templates', async (_req, res) => {
+  try {
+    return res.json(await cosmicRequest(`${PREFIX}/templates`));
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+competitionMasterlistApi.get('/templates/:id', async (req, res) => {
+  try {
+    return res.json(await cosmicRequest(`${PREFIX}/templates/${encodeURIComponent(req.params.id)}`));
   } catch (error) {
     return fail(res, error);
   }

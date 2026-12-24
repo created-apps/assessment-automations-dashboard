@@ -6,7 +6,11 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { competitionAction, sectionTypes, templateNeedsSections, type CompetitionTarget, type GuideSection, type ListingDraft } from "@/lib/comps"
+import {
+  competitionAction, sectionTypes, templateNeedsSections,
+  type CompetitionOverview, type CompetitionTarget, type GuideSection, type ListingDraft,
+} from "@/lib/comps"
+import { CompetitionOverviewContent } from "./competition-overview"
 
 const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
 const extraFields = {
@@ -125,6 +129,7 @@ export function CompetitionDialog({ target, onClose, onSaved }: {
   })
   const [file, setFile] = useState<File | null>(null)
   const [sections, setSections] = useState<GuideSection[] | null>(null)
+  const [overview, setOverview] = useState<CompetitionOverview | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [requestId, setRequestId] = useState<string | null>(null)
@@ -152,8 +157,9 @@ export function CompetitionDialog({ target, onClose, onSaved }: {
       }
       if (guideRequired && sections === null) {
         body.set("name", name.trim())
-        const draft = await competitionAction<{ sections: GuideSection[] }>("extract", body)
+        const draft = await competitionAction<{ sections: GuideSection[]; overview: CompetitionOverview }>("extract", body)
         setSections(editableSections(draft.sections))
+        setOverview(draft.overview)
         return
       }
       const id = requestId ?? crypto.randomUUID()
@@ -167,10 +173,11 @@ export function CompetitionDialog({ target, onClose, onSaved }: {
         listing_id: target.listing?.id ?? null,
         template_id: target.template?.id ?? null,
         sections,
+        overview,
       }))
       const result = await competitionAction<{ index_status: "indexed" | "pending" | null }>("save", body)
-      onSaved(target.createListing ? "Competition saved in Cosmic." : "LMS sections and guide saved in Cosmic.",
-        result.index_status === "pending")
+      const saved = target.createListing ? "Competition saved in Cosmic." : "LMS sections and guide saved in Cosmic."
+      onSaved(overview ? `${saved} Details published.` : saved, result.index_status === "pending")
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The competition could not be saved.")
     } finally {
@@ -195,7 +202,7 @@ export function CompetitionDialog({ target, onClose, onSaved }: {
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
-              {sections ? "Review and edit the draft sections before publishing them to Cosmic."
+              {sections ? "Review the draft sections and Details. Approval publishes both in Cosmic and replaces any existing Details."
                 : target.createListing ? "New listings start inactive."
                 : name}
             </DialogDescription>
@@ -283,6 +290,12 @@ export function CompetitionDialog({ target, onClose, onSaved }: {
                     <span className="min-w-0 truncate">{file?.name}</span>
                     <span className="ml-auto shrink-0 text-muted-foreground">{sections.length} sections</span>
                   </div>
+                  {overview && (
+                    <details className="rounded-md border">
+                      <summary className="cursor-pointer px-3 py-2 font-medium">Preview published Details</summary>
+                      <div className="border-t p-3"><CompetitionOverviewContent overview={overview} /></div>
+                    </details>
+                  )}
                   {sections.map((section, index) => (
                     <details key={section.req_key} className="rounded-md border">
                       <summary className="cursor-pointer px-3 py-2">
@@ -323,14 +336,21 @@ export function CompetitionDialog({ target, onClose, onSaved }: {
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
             {sections !== null && (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => { setSections(null); setError("") }}>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => {
+                setSections(null)
+                setOverview(null)
+                setRequestId(null)
+                setError("")
+              }}>
                 Back to guide
               </Button>
             )}
-            <Button type="submit" disabled={busy || sections?.length === 0 || Boolean(sections?.some((item) => !item.title.trim()))}>
+            <Button type="submit" disabled={busy || (sections !== null && (
+              !overview || sections.length === 0 || sections.some((item) => !item.title.trim())
+            ))}>
               {busy ? (guideRequired && sections === null ? "Reading guide…" : "Saving…")
-                : guideRequired && sections === null ? "Extract sections"
-                  : sections !== null ? "Approve and save" : "Save listing"}
+                : guideRequired && sections === null ? "Extract guide"
+                  : sections !== null ? "Approve and publish" : "Save listing"}
             </Button>
           </DialogFooter>
         </form>

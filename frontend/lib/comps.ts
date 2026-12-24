@@ -88,6 +88,48 @@ export interface GuideSection {
   options: string[] | null
 }
 
+export interface TemplateRequirement extends Omit<GuideSection, "parent_key"> {
+  id: string
+  is_default: boolean
+  example_response?: string | null
+  children: TemplateRequirement[]
+}
+
+interface OverviewText {
+  title: string | null
+  text: string | null
+}
+
+export interface CompetitionOverview {
+  name?: string | null
+  tagline?: string | null
+  focus?: string | null
+  participation?: string | null
+  eligibility?: string | null
+  officialWebsite?: { label: string; url: string } | null
+  stages?: {
+    key: string
+    name: string
+    deadline?: { date: string | null }
+    description?: string | null
+    deliverables?: { title: string; requirement: string | null; note: string | null }[]
+  }[]
+  rules?: { label: string; text: string | null }[]
+  links?: { label: string; url: string }[]
+  roadmap?: { now?: OverviewText | null; afterReview?: OverviewText | null; then?: OverviewText | null } | null
+}
+
+export interface CompetitionTemplateDetail {
+  id: string
+  name: string
+  description: string | null
+  final_deadline: string | null
+  compliance_warning: string | null
+  requirements: TemplateRequirement[]
+  overview: CompetitionOverview | null
+  overview_source_filename: string | null
+}
+
 export function templateNeedsSections(template: CompetitionTemplate): boolean {
   return template.section_count === template.default_count
 }
@@ -119,6 +161,14 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function fetchCompetitionMasterlist(): Promise<CompetitionRow[]> {
   return api("/api/comps")
+}
+
+export function fetchCompetitionTemplates(): Promise<CompetitionTemplate[]> {
+  return api("/api/comps?view=templates")
+}
+
+export function fetchCompetitionTemplate(id: string): Promise<CompetitionTemplateDetail> {
+  return api(`/api/comps?template_id=${encodeURIComponent(id)}`)
 }
 
 export function competitionAction<T>(

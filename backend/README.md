@@ -140,7 +140,7 @@ Copy `.env.example` to `.env` and fill it in.
   to the right group.
 - `COSMIC_*` connects the POC directory and the Comps tab to Cosmic. Use a
   Cosmic manager or super admin account for the Comps API and deploy it after
-  applying Cosmic's `add_masterlist_competition_management.sql` migration.
+  applying Cosmic's masterlist management and overview migrations.
 - `POC_EMAIL` is the comma-separated owner-question recipient list;
   `ASSESSMENT_PUBLIC_URL` and `SENDGRID_*` send its confirmation links.
 

@@ -101,6 +101,14 @@ export function getCompetitionMasterlist(): Promise<unknown> {
   return call("/api/competition-masterlist")
 }
 
+export function getCompetitionTemplates(): Promise<unknown> {
+  return call("/api/competition-masterlist/templates")
+}
+
+export function getCompetitionTemplate(id: string): Promise<unknown> {
+  return call(`/api/competition-masterlist/templates/${encodeURIComponent(id)}`)
+}
+
 export function runCompetitionAction(
   action: "extract" | "save" | "current" | "index",
   body: unknown,

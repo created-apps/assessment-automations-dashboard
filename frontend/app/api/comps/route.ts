@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server"
-import { getCompetitionMasterlist, runCompetitionAction } from "@/lib/backend"
+import { getCompetitionMasterlist, getCompetitionTemplate, getCompetitionTemplates, runCompetitionAction } from "@/lib/backend"
 import { backendFailure, requireAdmin, requireUser } from "@/lib/route-helpers"
 
 export const maxDuration = 60
 
-export async function GET() {
+export async function GET(req: Request) {
   const auth = await requireUser()
   if (!auth.ok) return auth.response
   try {
+    const params = new URL(req.url).searchParams
+    const templateId = params.get("template_id")
+    if (templateId) return NextResponse.json(await getCompetitionTemplate(templateId))
+    if (params.get("view") === "templates") return NextResponse.json(await getCompetitionTemplates())
     return NextResponse.json(await getCompetitionMasterlist())
   } catch (error) {
     return backendFailure(error)
