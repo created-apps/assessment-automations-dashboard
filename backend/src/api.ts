@@ -1,4 +1,5 @@
 import express from 'express';
+import { competitionMasterlistApi } from './competition-masterlist-api';
 import { z } from 'zod';
 import { config } from './config';
 import * as db from './db';
@@ -121,6 +122,8 @@ api.use((req, res, next) => {
   }
   return next();
 });
+
+api.use('/competition-masterlist', competitionMasterlistApi);
 
 /** Turn a thrown error into the right status without leaking internals. */
 function fail(res: express.Response, err: unknown) {

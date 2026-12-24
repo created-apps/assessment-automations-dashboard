@@ -13,6 +13,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { ThemeToggle } from "@/components/theme-toggle"
 
 function useHeading(pathname: string) {
+  if (pathname.startsWith("/comps")) return "Comps"
   if (pathname.startsWith("/mentors")) return "Mentor directory"
   if (pathname.startsWith("/groups")) return "Group detail"
   return "Groups"

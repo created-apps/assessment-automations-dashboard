@@ -27,19 +27,36 @@ async function login(): Promise<string> {
   return token;
 }
 
-async function get(path: string, retry = true): Promise<unknown> {
+export class CosmicApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function cosmicRequest<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const bearer = token ?? await login();
+  const headers = new Headers(init.headers);
+  headers.set('authorization', `Bearer ${bearer}`);
   const res = await fetch(`${config.cosmic.baseUrl}/api/v1${path}`, {
-    headers: { authorization: `Bearer ${bearer}` },
+    ...init, headers,
   });
   if (res.status === 401 && retry) {
     token = null;
-    await login();
-    return get(path, false);
+    return cosmicRequest(path, init, false);
   }
   const text = await res.text();
-  if (!res.ok) throw new Error(`COSMIC GET ${path} returned ${res.status}: ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    let detail: unknown;
+    try { detail = JSON.parse(text)?.detail; } catch { /* The gateway did not return JSON. */ }
+    throw new CosmicApiError(res.status, typeof detail === 'string'
+      ? detail
+      : `COSMIC returned ${res.status} for ${path}`);
+  }
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+function get(path: string): Promise<unknown> {
+  return cosmicRequest(path);
 }
 
 /** Only the three agreed POCs are exposed, regardless of other active rows. */

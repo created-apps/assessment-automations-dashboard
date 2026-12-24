@@ -54,14 +54,15 @@ async function call<T>(
   }
 
   let res: Response
+  const form = init.body instanceof FormData ? init.body : null
   try {
     res = await fetch(`${BASE}${path}`, {
       method: init.method ?? "GET",
       headers: {
-        "Content-Type": "application/json",
+        ...(form ? {} : { "Content-Type": "application/json" }),
         authorization: `Bearer ${SECRET}`,
       },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       // Always live: this data changes as the team works through it.
       cache: "no-store",
     })
@@ -95,6 +96,17 @@ async function call<T>(
 }
 
 // --- Reads -----------------------------------------------------------------
+
+export function getCompetitionMasterlist(): Promise<unknown> {
+  return call("/api/competition-masterlist")
+}
+
+export function runCompetitionAction(
+  action: "extract" | "save" | "current" | "index",
+  body: unknown,
+): Promise<unknown> {
+  return call(`/api/competition-masterlist/${action}`, { method: "POST", body })
+}
 
 export function listCaseSummaries(): Promise<CaseSummary[]> {
   return call<CaseSummary[]>("/api/cases/summaries")

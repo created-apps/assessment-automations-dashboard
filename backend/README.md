@@ -138,8 +138,9 @@ Copy `.env.example` to `.env` and fill it in.
 - `DASHBOARD_API_SECRET` must match `BACKEND_API_SECRET` in the frontend.
 - `DASHBOARD_URL` is the dashboard's public URL, used to deep-link Slack nudges
   to the right group.
-- `COSMIC_*` lets the dashboard list Aashna, Dhruv and Urja by their Cosmic
-  `poc_owners.id`.
+- `COSMIC_*` connects the POC directory and the Comps tab to Cosmic. Use a
+  Cosmic manager or super admin account for the Comps API and deploy it after
+  applying Cosmic's `add_masterlist_competition_management.sql` migration.
 - `POC_EMAIL` is the comma-separated owner-question recipient list;
   `ASSESSMENT_PUBLIC_URL` and `SENDGRID_*` send its confirmation links.
 

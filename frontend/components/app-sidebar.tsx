@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutGridIcon, UsersRoundIcon, MessageCircleIcon, UserRoundPlusIcon, UserPlusIcon } from "lucide-react"
+import { LayoutGridIcon, UsersRoundIcon, MessageCircleIcon, UserRoundPlusIcon, UserPlusIcon, TrophyIcon } from "lucide-react"
 
 import {
   Sidebar,
@@ -24,6 +24,7 @@ const NAV = [
   { title: "Intake", href: "/intake", icon: UserRoundPlusIcon },
   { title: "Add a student", href: "/add-student", icon: UserPlusIcon, adminOnly: true },
   { title: "Mentors", href: "/mentors", icon: UsersRoundIcon },
+  { title: "Comps", href: "/comps", icon: TrophyIcon },
 ]
 
 export function AppSidebar() {
