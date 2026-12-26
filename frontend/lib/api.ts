@@ -165,6 +165,7 @@ export function assignPocOwner(caseId: string, pocOwnerId: string): Promise<{
   owner: PocOwner
   assigned: boolean
   invite_warning?: string
+  membership_warning?: string
 }> {
   return request(`/api/cases/${encodeURIComponent(caseId)}/poc-owner`, {
     method: "POST",

@@ -158,6 +158,35 @@ export async function ensureMentorMembership(
   return 'inserted';
 }
 
+/** Set the assigned owner's role in this group without changing their SYNC user account. */
+export async function ensurePocMembership(userId: string, groupId: string): Promise<void> {
+  const params = new URLSearchParams({
+    select: 'id,role',
+    user_id: `eq.${userId}`,
+    group_id: `eq.${groupId}`,
+  });
+  const rows = await call<{ id: string; role: string }[]>('GET', `/user_group_memberships?${params}`);
+  if (rows.some((row) => row.role === 'poc')) return;
+  if (rows.length > 1 || rows.some((row) => row.role === 'student' || row.role === 'parent')) {
+    throw new Error('The POC has a conflicting SYNC group membership');
+  }
+  const existing = rows[0];
+  if (existing) {
+    params.delete('select');
+    params.set('id', `eq.${existing.id}`);
+    params.set('role', `eq.${existing.role}`);
+    const updated = await call<{ id: string }[]>('PATCH', `/user_group_memberships?${params}`, {
+      body: { role: 'poc' }, prefer: 'return=representation',
+    });
+    if (!updated.length) throw new Error('The SYNC group membership changed during POC assignment');
+    return;
+  }
+  await call('POST', '/user_group_memberships', {
+    body: { user_id: userId, group_id: groupId, role: 'poc' },
+    prefer: 'return=minimal',
+  });
+}
+
 /** Remove one mentor membership without touching any other participant. */
 export async function removeMentorMembership(
   mentorUserId: string,
@@ -215,6 +244,15 @@ export async function findUserByPhone(digits: string): Promise<SyncUser | null> 
   });
   const rows = await call<SyncUser[]>('GET', `/users?${params}`);
   return rows[0] ?? null;
+}
+
+export async function findPocByEmail(email: string): Promise<SyncUser | null> {
+  const normalized = normEmail(email);
+  if (!normalized) return null;
+  const params = new URLSearchParams({ select: USER_COLUMNS, email: `ilike.${normalized}`, role: 'eq.poc' });
+  const rows = await call<SyncUser[]>('GET', `/users?${params}`);
+  const matches = rows.filter((row) => normEmail(row.email ?? '') === normalized);
+  return matches.length === 1 ? matches[0]! : null;
 }
 
 /** One SYNC user by id, or null if they have since been removed. */

@@ -33,6 +33,7 @@ export function PocOwnerDialog({ groupCase, open, onOpenChange, onDone }: {
         description: "This is final. The early Cosmic student and POC project setup will now run.",
       })
       if (result.invite_warning) toast.warning(result.invite_warning)
+      if (result.membership_warning) toast.warning(result.membership_warning)
       onOpenChange(false)
       onDone()
     } catch (err) {
@@ -56,7 +57,7 @@ export function PocOwnerDialog({ groupCase, open, onOpenChange, onDone }: {
             <SelectItem key={owner.id} value={owner.id}>{owner.name}</SelectItem>
           )}</SelectGroup></SelectContent>
         </Select>
-        <FieldDescription>The selected POC receives Drive access but is not added to the WhatsApp/SYNC membership.</FieldDescription>
+        <FieldDescription>The selected owner receives Drive access and is linked to the SYNC group as a POC.</FieldDescription>
       </Field>
       <DialogFooter showCloseButton><Button onClick={assign} disabled={!ownerId || pending}>
         {pending ? <Spinner data-icon="inline-start" /> : <UserCheck data-icon="inline-start" />}Assign permanently

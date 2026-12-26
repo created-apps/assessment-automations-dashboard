@@ -45,7 +45,7 @@ app.post('/poc-assignment/:token/:ownerId', async (req, res) => {
     });
     return res.send(pocAssignment.outcomePage(
       result.assigned
-        ? `${result.owner.name} is now the POC owner.`
+        ? `${result.owner.name} is now the POC owner.${result.membershipWarning ? ` ${result.membershipWarning}` : ''}`
         : 'A POC owner had already been assigned; nothing changed.'
     ));
   } catch (err) {

@@ -453,6 +453,7 @@ api.post('/cases/:id/poc-owner', async (req, res) => {
       case: toApiCase(result.case),
       owner: { id: result.owner.id, name: result.owner.name, email: result.owner.email },
       assigned: result.assigned,
+      ...(result.membershipWarning ? { membership_warning: result.membershipWarning } : {}),
       ...(inviteWarning ? { invite_warning: inviteWarning } : {}),
       ...(result.assigned ? {} : { error: 'A POC owner was already assigned; the first entry is final.' }),
     });

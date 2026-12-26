@@ -3,6 +3,7 @@ import { config } from './config';
 import * as cosmic from './cosmic';
 import * as db from './db';
 import * as periskope from './periskope';
+import * as sync from './sync';
 
 export async function sendPocGroupInvite(groupCase: db.GroupCase, owner: cosmic.PocOwner): Promise<string | null> {
   const phone = (owner.pocPhoneNumber ?? '').replace(/\D/g, '');
@@ -28,12 +29,30 @@ const escapeHtml = (value: string): string => value
   .replaceAll('"', '&quot;')
   .replaceAll("'", '&#039;');
 
+async function linkPocMembership(groupCase: db.GroupCase, owner: cosmic.PocOwner): Promise<string | null> {
+  if (!sync.syncConfigured()) return 'POC assigned. SYNC is unavailable for adding the group membership.';
+  try {
+    const groupId = groupCase.supabaseGroupId ?? await sync.findGroupIdByJid(groupCase.chatId);
+    if (!groupId) return 'POC assigned. The group could not be found in SYNC.';
+    const byPhone = await sync.findUserByPhone(sync.phoneDigits(owner.pocPhoneNumber ?? ''));
+    const user = byPhone && byPhone.role !== 'student' && byPhone.role !== 'parent'
+      ? byPhone
+      : await sync.findPocByEmail(owner.email ?? '');
+    if (!user) return 'POC assigned. No matching POC account was found in SYNC.';
+    await sync.ensurePocMembership(user.id, groupId);
+    return null;
+  } catch (err) {
+    console.error(`[${groupCase.id}] SYNC POC membership failed:`, err);
+    return 'POC assigned. The SYNC group membership could not be updated.';
+  }
+}
+
 export async function assignPocOwner(input: {
   caseId: string;
   pocOwnerId: string;
   answeredBy: string;
   token?: string;
-}): Promise<{ case: db.GroupCase; owner: cosmic.PocOwner; assigned: boolean }> {
+}): Promise<{ case: db.GroupCase; owner: cosmic.PocOwner; assigned: boolean; membershipWarning?: string }> {
   const groupCase = await db.findCaseById(input.caseId);
   if (!groupCase) throw new Error('case not found');
   if (!groupCase.programCode) throw new Error('Choose a programme before assigning the POC owner');
@@ -54,7 +73,9 @@ export async function assignPocOwner(input: {
   const after = claimed ?? await db.findCaseById(input.caseId);
   if (!after) throw new Error('case vanished while assigning POC owner');
 
+  let membershipWarning: string | null = null;
   if (claimed) {
+    membershipWarning = await linkPocMembership(claimed, owner);
     await db.ensureProjectSetup(input.caseId);
     const request = input.token
       ? await db.findPocRequestByToken(input.token)
@@ -68,7 +89,7 @@ export async function assignPocOwner(input: {
       });
     }
   }
-  return { case: after, owner, assigned: Boolean(claimed) };
+  return { case: after, owner, assigned: Boolean(claimed), ...(membershipWarning ? { membershipWarning } : {}) };
 }
 
 async function sendEmail(to: string[], subject: string, html: string): Promise<boolean> {
