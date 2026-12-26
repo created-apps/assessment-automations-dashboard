@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react"
 import { ChevronDown, ChevronRight, ExternalLink, Plus, Search } from "lucide-react"
-import useSWR from "swr"
+import useSWR, { useSWRConfig } from "swr"
 import { toast } from "sonner"
 import { useCanSendActions } from "@/components/auth/auth-provider"
 import { Badge } from "@/components/ui/badge"
@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CompetitionDialog } from "./competition-dialog"
 import { CompetitionTemplateDialog, CompetitionTemplates } from "./competition-templates"
 import {
-  competitionAction, fetchCompetitionMasterlist, isLinked, templateNeedsSections, templateStatus, websiteHref,
+  changeCompetitionTemplate, competitionAction, fetchCompetitionMasterlist, isLinked, templateNeedsSections, templateStatus, websiteHref,
   type CompetitionListing, type CompetitionRow, type CompetitionTarget, type CompetitionTemplate,
 } from "@/lib/comps"
 
@@ -36,7 +36,7 @@ function ListingStatus({ listings }: { listings: CompetitionListing[] }) {
     <div className="flex flex-wrap items-center gap-1.5">
       <Badge variant="secondary">Added</Badge>
       <span className="text-xs text-muted-foreground">
-        {listings.length === 1 ? current ? "Active" : "Inactive" : `${current} of ${listings.length} active`}
+        {listings.length === 1 ? current ? "Current listing" : "Non-current listing" : `${current} of ${listings.length} current`}
       </span>
       {listings.some((listing) => listing.masterlist_index_status === "pending") &&
         <Badge variant="outline" className="border-amber-500/40">Index pending</Badge>}
@@ -47,6 +47,7 @@ function ListingStatus({ listings }: { listings: CompetitionListing[] }) {
 function TemplateStatus({ row }: { row: CompetitionRow }) {
   if (row.templates.length === 0) return <Badge variant="outline">No template</Badge>
   const labels = [...new Set(row.templates.map(templateStatus))]
+  const active = row.templates.filter((template) => template.active).length
   const unlinked = row.listings.length > 0 && !row.templates.some((template) =>
     row.listings.some((listing) => isLinked(template, listing)),
   )
@@ -54,18 +55,22 @@ function TemplateStatus({ row }: { row: CompetitionRow }) {
     <div className="flex flex-wrap items-center gap-1.5">
       {labels.map((label) => <Badge key={label} variant={label === "Custom sections" ? "secondary" : "outline"}
         className={label.includes("default") || label === "Default sections" ? "border-amber-500/40" : undefined}>{label}</Badge>)}
+      <span className="text-xs text-muted-foreground">
+        {row.templates.length === 1 ? active ? "Active" : "Inactive" : `${active} of ${row.templates.length} active`}
+      </span>
       {unlinked && <span className="text-xs text-muted-foreground">Unlinked</span>}
     </div>
   )
 }
 
-function CompetitionDetails({ row, canManage, pendingId, onSelect, onViewTemplate, onListingAction }: {
+function CompetitionDetails({ row, canManage, busy, onSelect, onViewTemplate, onRetryIndex, onToggleTemplate }: {
   row: CompetitionRow
   canManage: boolean
-  pendingId: string | null
+  busy: boolean
   onSelect: (target: CompetitionTarget) => void
   onViewTemplate: (template: CompetitionTemplate) => void
-  onListingAction: (listing: CompetitionListing, action: "current" | "index") => void
+  onRetryIndex: (listing: CompetitionListing) => void
+  onToggleTemplate: (template: CompetitionTemplate) => void
 }) {
   const website = websiteHref(row.source.official_url)
   return (
@@ -78,19 +83,15 @@ function CompetitionDetails({ row, canManage, pendingId, onSelect, onViewTemplat
             <div className="min-w-0">
               <p className="whitespace-normal font-medium">{listing.name}</p>
               <p className="whitespace-normal text-xs text-muted-foreground">
-                {[listing.region, listing.cycle, listing.current ? "Active" : "Inactive", listing.matched_by === "Created here"
+                {[listing.region, listing.cycle, listing.current ? "Current listing" : "Non-current listing", listing.matched_by === "Created here"
                   ? listing.matched_by : `Matched by ${listing.matched_by.toLowerCase()}`].filter(Boolean).join(" · ")}
               </p>
             </div>
             {canManage && (
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" disabled={pendingId !== null}
-                  onClick={() => onListingAction(listing, "current")}>
-                  {listing.current ? "Deactivate" : "Activate"}
-                </Button>
                 {listing.masterlist_index_status === "pending" && (
-                  <Button type="button" variant="outline" size="sm" disabled={pendingId !== null}
-                    onClick={() => onListingAction(listing, "index")}>Retry Pinecone</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={busy}
+                    onClick={() => onRetryIndex(listing)}>Retry Pinecone</Button>
                 )}
                 {!row.templates.some((template) => isLinked(template, listing)) && (
                   <Button type="button" variant="outline" size="sm" onClick={() => onSelect({ listing })}>
@@ -122,13 +123,17 @@ function CompetitionDetails({ row, canManage, pendingId, onSelect, onViewTemplat
               <div className="min-w-0">
                 <p className="whitespace-normal font-medium">{template.name}</p>
                 <p className="whitespace-normal text-xs text-muted-foreground">
-                  {templateStatus(template)} · {template.section_count} sections
+                  {templateStatus(template)} · {template.section_count} sections · {template.active ? "Active" : "Inactive"}
                   {linked ? ` · Linked to ${linked.region}` : " · Matched by name"}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm"
                   onClick={() => onViewTemplate(template)}>View template</Button>
+                {canManage && (
+                  <Button type="button" variant="outline" size="sm" disabled={busy}
+                    onClick={() => onToggleTemplate(template)}>{template.active ? "Deactivate" : "Activate"}</Button>
+                )}
                 {canManage && row.listings.length === 0 && (
                   <Button type="button" variant="outline" size="sm"
                     onClick={() => onSelect({ createListing: true, source: row.source, template })}>Add listing</Button>
@@ -149,6 +154,7 @@ function CompetitionDetails({ row, canManage, pendingId, onSelect, onViewTemplat
 
 export function CompetitionsView() {
   const { data, error, isLoading, mutate } = useSWR("competition-masterlist", fetchCompetitionMasterlist)
+  const { mutate: mutateCache } = useSWRConfig()
   const canManage = useCanSendActions()
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<(typeof filters)[number]["value"]>("all")
@@ -156,7 +162,7 @@ export function CompetitionsView() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [target, setTarget] = useState<CompetitionTarget | null>(null)
   const [template, setTemplate] = useState<CompetitionTemplate | null>(null)
-  const [pendingId, setPendingId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const rows = data ?? []
   const search = query.trim().toLowerCase()
   const visible = rows.filter((row) => {
@@ -175,23 +181,37 @@ export function CompetitionsView() {
   const missing = rows.filter((row) => row.listings.length === 0).length
   const incomplete = rows.filter(needsSections).length
 
-  async function listingAction(listing: CompetitionListing, action: "current" | "index") {
-    setPendingId(listing.id)
+  async function retryIndex(listing: CompetitionListing) {
+    setBusy(true)
     try {
-      const result = await competitionAction<{ current?: boolean; index_status?: string }>(action, {
-        listing_id: listing.id, ...(action === "current" ? { current: !listing.current } : {}),
-      })
-      if (action === "index" && result.index_status === "pending") {
+      const result = await competitionAction<{ index_status: string }>("index", { listing_id: listing.id })
+      if (result.index_status === "pending") {
         toast.error("Pinecone sync is still pending.")
       } else {
-        toast.success(action === "index" ? "Competition indexed in Pinecone."
-          : result.current ? "Competition activated." : "Competition deactivated.")
+        toast.success("Competition indexed in Pinecone.")
       }
       await mutate()
     } catch (failure) {
       toast.error(failure instanceof Error ? failure.message : "The listing could not be updated.")
     } finally {
-      setPendingId(null)
+      setBusy(false)
+    }
+  }
+
+  async function refreshTemplates() {
+    await Promise.all([mutate(), mutateCache("competition-templates")])
+  }
+
+  async function toggleTemplate(item: CompetitionTemplate) {
+    setBusy(true)
+    try {
+      const updated = await changeCompetitionTemplate(item.id, { active: !item.active })
+      toast.success(updated.active ? "Template activated." : "Template deactivated.")
+      await Promise.all([refreshTemplates(), mutateCache(["competition-template", item.id])])
+    } catch (failure) {
+      toast.error(failure instanceof Error ? failure.message : "The template could not be updated.")
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -279,9 +299,10 @@ export function CompetitionsView() {
                         {expanded === row.key && (
                           <TableRow id={`competition-details-${row.key}`} className="bg-muted/25">
                             <TableCell colSpan={4} className="whitespace-normal p-0">
-                              <CompetitionDetails row={row} canManage={canManage} pendingId={pendingId}
+                              <CompetitionDetails row={row} canManage={canManage} busy={busy}
                                 onSelect={setTarget} onViewTemplate={setTemplate}
-                                onListingAction={(listing, action) => void listingAction(listing, action)} />
+                                onRetryIndex={(listing) => void retryIndex(listing)}
+                                onToggleTemplate={(item) => void toggleTemplate(item)} />
                             </TableCell>
                           </TableRow>
                         )}
@@ -304,16 +325,17 @@ export function CompetitionsView() {
           </div>
         </TabsContent>
         <TabsContent value="templates">
-          <CompetitionTemplates onView={setTemplate} />
+          <CompetitionTemplates onView={setTemplate} onToggle={(item) => void toggleTemplate(item)} canManage={canManage} busy={busy} />
         </TabsContent>
       </Tabs>
-      {template && <CompetitionTemplateDialog template={template} onClose={() => setTemplate(null)} />}
+      {template && <CompetitionTemplateDialog template={template} onClose={() => setTemplate(null)}
+        canManage={canManage} onSaved={refreshTemplates} />}
       {target && (
         <CompetitionDialog target={target} onClose={() => setTarget(null)} onSaved={(message, indexPending) => {
           setTarget(null)
           if (indexPending) toast.warning(`${message} Pinecone sync is pending. Retry from listing details.`)
           else toast.success(message)
-          void mutate()
+          void refreshTemplates()
         }} />
       )}
     </div>

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server"
-import { getCompetitionMasterlist, getCompetitionTemplate, getCompetitionTemplates, runCompetitionAction } from "@/lib/backend"
+import {
+  getCompetitionMasterlist, getCompetitionTemplate, getCompetitionTemplates,
+  publishCompetitionOverview, runCompetitionAction, updateCompetitionTemplate,
+} from "@/lib/backend"
 import { backendFailure, requireAdmin, requireUser } from "@/lib/route-helpers"
 
 export const maxDuration = 60
@@ -26,7 +29,7 @@ export async function POST(req: Request) {
   )
 
   const action = new URL(req.url).searchParams.get("action")
-  if (action !== "extract" && action !== "save" && action !== "current" && action !== "index") {
+  if (action !== "extract" && action !== "save" && action !== "index") {
     return NextResponse.json({ error: "Unknown competition action." }, { status: 400 })
   }
   const multipart = action === "extract" || action === "save"
@@ -50,4 +53,33 @@ export async function POST(req: Request) {
   } catch (error) {
     return backendFailure(error)
   }
+}
+
+async function writeTemplate(req: Request, write: (id: string, body: unknown) => Promise<unknown>) {
+  const auth = await requireAdmin()
+  if (!auth.ok) return NextResponse.json(
+    { error: auth.response.status === 401 ? "Sign in to continue." : "Only admins can manage competitions." },
+    { status: auth.response.status },
+  )
+  const id = new URL(req.url).searchParams.get("template_id")
+  if (!id) return NextResponse.json({ error: "Choose a competition template." }, { status: 400 })
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: "Invalid competition details." }, { status: 400 })
+  }
+  try {
+    return NextResponse.json(await write(id, body))
+  } catch (error) {
+    return backendFailure(error)
+  }
+}
+
+export async function PATCH(req: Request) {
+  return writeTemplate(req, updateCompetitionTemplate)
+}
+
+export async function PUT(req: Request) {
+  return writeTemplate(req, publishCompetitionOverview)
 }

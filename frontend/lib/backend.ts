@@ -109,8 +109,16 @@ export function getCompetitionTemplate(id: string): Promise<unknown> {
   return call(`/api/competition-masterlist/templates/${encodeURIComponent(id)}`)
 }
 
+export function updateCompetitionTemplate(id: string, body: unknown): Promise<unknown> {
+  return call(`/api/competition-masterlist/templates/${encodeURIComponent(id)}`, { method: "PATCH", body })
+}
+
+export function publishCompetitionOverview(id: string, body: unknown): Promise<unknown> {
+  return call(`/api/competition-masterlist/templates/${encodeURIComponent(id)}/overview`, { method: "PUT", body })
+}
+
 export function runCompetitionAction(
-  action: "extract" | "save" | "current" | "index",
+  action: "extract" | "save" | "index",
   body: unknown,
 ): Promise<unknown> {
   return call(`/api/competition-masterlist/${action}`, { method: "POST", body })

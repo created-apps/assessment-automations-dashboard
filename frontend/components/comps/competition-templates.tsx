@@ -1,18 +1,29 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState, type FormEvent } from "react"
 import { Search } from "lucide-react"
 import useSWR from "swr"
+import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { fetchCompetitionTemplate, fetchCompetitionTemplates, sectionTypes, templateStatus, type CompetitionTemplate, type TemplateRequirement } from "@/lib/comps"
+import {
+  changeCompetitionTemplate, fetchCompetitionTemplate, fetchCompetitionTemplates, savePublishedCompetitionDetails,
+  sectionTypes, templateStatus, type CompetitionOverview, type CompetitionTemplate,
+  type TemplateDetailsFields, type TemplateRequirement,
+} from "@/lib/comps"
 import { CompetitionOverviewContent } from "./competition-overview"
+import { PublishedDetailsEditor, TemplateDetailsEditor } from "./competition-details-editor"
 
-export function CompetitionTemplates({ onView }: { onView: (template: CompetitionTemplate) => void }) {
+export function CompetitionTemplates({ onView, onToggle, canManage, busy }: {
+  onView: (template: CompetitionTemplate) => void
+  onToggle: (template: CompetitionTemplate) => void
+  canManage: boolean
+  busy: boolean
+}) {
   const { data, error, isLoading, mutate } = useSWR("competition-templates", fetchCompetitionTemplates)
   const [query, setQuery] = useState("")
   const search = query.trim().toLowerCase()
@@ -43,6 +54,7 @@ export function CompetitionTemplates({ onView }: { onView: (template: Competitio
             <TableRow>
               <TableHead>Template</TableHead>
               <TableHead>LMS sections</TableHead>
+              <TableHead>Status</TableHead>
               <TableHead><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -57,14 +69,20 @@ export function CompetitionTemplates({ onView }: { onView: (template: Competitio
                   <Badge variant="outline">{templateStatus(template)}</Badge>
                   <span className="ml-2 text-xs text-muted-foreground">{template.section_count}</span>
                 </TableCell>
+                <TableCell>{template.active ? "Active" : "Inactive"}</TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" aria-label={`View template for ${template.name}`}
                     onClick={() => onView(template)}>View template</Button>
+                  {canManage && (
+                    <Button variant="outline" size="sm" disabled={busy}
+                      aria-label={`${template.active ? "Deactivate" : "Activate"} ${template.name}`}
+                      onClick={() => onToggle(template)}>{template.active ? "Deactivate" : "Activate"}</Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
             {templates.length === 0 && (
-              <TableRow><TableCell colSpan={3} className="p-4 text-muted-foreground">No matching templates.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={4} className="p-4 text-muted-foreground">No matching templates.</TableCell></TableRow>
             )}
           </TableBody>
         </Table>
@@ -111,18 +129,73 @@ function RequirementList({ sections }: { sections: TemplateRequirement[] }) {
   )
 }
 
-export function CompetitionTemplateDialog({ template, onClose }: { template: CompetitionTemplate; onClose: () => void }) {
+type DetailsEdit =
+  | { mode: "template"; initial: TemplateDetailsFields; draft: TemplateDetailsFields }
+  | { mode: "published"; draft: CompetitionOverview }
+
+export function CompetitionTemplateDialog({ template, canManage, onClose, onSaved }: {
+  template: CompetitionTemplate
+  canManage: boolean
+  onClose: () => void
+  onSaved: () => Promise<void>
+}) {
   const { data, error, isLoading, mutate } = useSWR(
     ["competition-template", template.id],
     () => fetchCompetitionTemplate(template.id),
   )
+  const [editing, setEditing] = useState<DetailsEdit | null>(null)
+  const [tab, setTab] = useState<"sections" | "overview">("sections")
+  const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState("")
+  const formId = useId()
+
+  function editTemplate() {
+    if (!data) return
+    const fields = {
+      name: data.name,
+      description: data.description ?? "",
+      final_deadline: data.final_deadline ?? "",
+      compliance_warning: data.compliance_warning ?? "",
+      comp_ai_slug: data.comp_ai_slug ?? "",
+      downloads_enabled: data.downloads_enabled ?? true,
+    }
+    setSaveError("")
+    setEditing({ mode: "template", initial: fields, draft: fields })
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editing || busy) return
+    setBusy(true)
+    setSaveError("")
+    try {
+      if (editing.mode === "template") {
+        const { draft, initial } = editing
+        const fields = Object.fromEntries((Object.keys(draft) as (keyof TemplateDetailsFields)[])
+          .filter((key) => draft[key] !== initial[key]).map((key) => [key, draft[key]]))
+        if (Object.keys(fields).length) await changeCompetitionTemplate(template.id, fields)
+      } else {
+        await savePublishedCompetitionDetails(template.id, editing.draft)
+      }
+      toast.success(editing.mode === "template" ? "Competition details saved." : "Details published in Cosmic.")
+      setEditing(null)
+      await Promise.allSettled([mutate(), onSaved()])
+    } catch (failure) {
+      setSaveError(failure instanceof Error ? failure.message : "The competition details could not be saved.")
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-2xl">
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
+      <DialogContent showCloseButton={!busy} className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-2xl">
         <DialogHeader className="pr-8">
-          <DialogTitle>{data?.name ?? template.name}</DialogTitle>
-          <DialogDescription>{templateStatus(template)} · {template.slug}</DialogDescription>
+          <DialogTitle>{editing ? editing.mode === "template" ? "Edit competition details" : "Edit published Details" : data?.name ?? template.name}</DialogTitle>
+          <DialogDescription>
+            {editing ? (editing.mode === "published" ? "Saving publishes these Details to students in Cosmic." : data?.name)
+              : `${templateStatus(template)} · ${(data?.active ?? template.active) ? "Active" : "Inactive"} · ${template.slug}`}
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
           {isLoading && <p role="status" className="text-muted-foreground">Loading template…</p>}
@@ -132,8 +205,20 @@ export function CompetitionTemplateDialog({ template, onClose }: { template: Com
               <Button variant="outline" size="sm" onClick={() => void mutate()}>Retry</Button>
             </div>
           )}
-          {data && (
-            <Tabs defaultValue="sections">
+          {editing && (
+            <form id={formId} onSubmit={save}>
+              <fieldset disabled={busy} className="min-w-0">
+                {editing.mode === "template"
+                  ? <TemplateDetailsEditor value={editing.draft} onChange={(draft) => setEditing({ ...editing, draft })} />
+                  : <PublishedDetailsEditor value={editing.draft} onChange={(draft) => setEditing({ ...editing, draft })} />}
+              </fieldset>
+              {saveError && <p role="alert" className="mt-3 text-destructive">{saveError}</p>}
+            </form>
+          )}
+          {data && !editing && (
+            <Tabs value={tab} onValueChange={(value) => {
+              if (value === "sections" || value === "overview") setTab(value)
+            }}>
               <TabsList>
                 <TabsTrigger value="sections">Sections</TabsTrigger>
                 <TabsTrigger value="overview">Published Details</TabsTrigger>
@@ -148,6 +233,13 @@ export function CompetitionTemplateDialog({ template, onClose }: { template: Com
                   : <p className="text-muted-foreground">No visible sections in this template.</p>}
               </TabsContent>
               <TabsContent value="overview" className="space-y-3">
+                {canManage && (
+                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => {
+                    setSaveError("")
+                    setEditing({ mode: "published", draft: data.overview ?? {} })
+                  }}>Edit published Details</Button>
+                )}
+                {data.overview_inherited && <p className="text-xs text-muted-foreground">Details are inherited from the root stage. Editing publishes a version for this stage.</p>}
                 {data.overview_source_filename && (
                   <p className="break-all text-xs text-muted-foreground">Source guide {data.overview_source_filename}</p>
                 )}
@@ -158,7 +250,17 @@ export function CompetitionTemplateDialog({ template, onClose }: { template: Com
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Close</Button>
+          {editing ? (
+            <>
+              <Button variant="outline" disabled={busy} onClick={() => setEditing(null)}>Back</Button>
+              <Button type="submit" form={formId} disabled={busy}>{busy ? "Saving…" : "Save details"}</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" disabled={busy} onClick={onClose}>Close</Button>
+              {canManage && data && <Button disabled={busy} onClick={editTemplate}>Edit competition details</Button>}
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -203,7 +203,7 @@ export function CompetitionDialog({ target, onClose, onSaved }: {
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
               {sections ? "Review the draft sections and Details. Approval publishes both in Cosmic and replaces any existing Details."
-                : target.createListing ? "New listings start inactive."
+                : target.createListing ? "New listings start as non-current."
                 : name}
             </DialogDescription>
           </DialogHeader>

@@ -112,6 +112,7 @@ export interface CompetitionOverview {
     name: string
     deadline?: { date: string | null }
     description?: string | null
+    includes?: string[]
     deliverables?: { title: string; requirement: string | null; note: string | null }[]
   }[]
   rules?: { label: string; text: string | null }[]
@@ -125,9 +126,22 @@ export interface CompetitionTemplateDetail {
   description: string | null
   final_deadline: string | null
   compliance_warning: string | null
+  active: boolean
+  comp_ai_slug: string | null
+  downloads_enabled: boolean
   requirements: TemplateRequirement[]
   overview: CompetitionOverview | null
   overview_source_filename: string | null
+  overview_inherited: boolean
+}
+
+export type TemplateDetailsFields = {
+  name: string
+  description: string
+  final_deadline: string
+  compliance_warning: string
+  comp_ai_slug: string
+  downloads_enabled: boolean
 }
 
 export function templateNeedsSections(template: CompetitionTemplate): boolean {
@@ -171,9 +185,25 @@ export function fetchCompetitionTemplate(id: string): Promise<CompetitionTemplat
   return api(`/api/comps?template_id=${encodeURIComponent(id)}`)
 }
 
+export function changeCompetitionTemplate(id: string, fields: Partial<TemplateDetailsFields> & { active?: boolean }) {
+  return api<{ id: string; active: boolean }>(`/api/comps?template_id=${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(fields),
+  })
+}
+
+export function savePublishedCompetitionDetails(id: string, overview: CompetitionOverview) {
+  return api(`/api/comps?template_id=${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ overview }),
+  })
+}
+
 export function competitionAction<T>(
-  action: "extract" | "save" | "current" | "index",
-  body: FormData | { listing_id: string; current?: boolean },
+  action: "extract" | "save" | "index",
+  body: FormData | { listing_id: string },
 ): Promise<T> {
   const multipart = body instanceof FormData
   return api(`/api/comps?action=${action}`, {
