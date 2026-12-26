@@ -101,6 +101,14 @@ export function getCompetitionMasterlist(): Promise<unknown> {
   return call("/api/competition-masterlist")
 }
 
+export function getCompetitionListing(id: string): Promise<unknown> {
+  return call(`/api/competition-masterlist/listings/${encodeURIComponent(id)}`)
+}
+
+export function updateCompetitionListing(id: string, body: unknown): Promise<unknown> {
+  return call(`/api/competition-masterlist/listings/${encodeURIComponent(id)}`, { method: "PATCH", body })
+}
+
 export function getCompetitionTemplates(): Promise<unknown> {
   return call("/api/competition-masterlist/templates")
 }

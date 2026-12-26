@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import {
-  getCompetitionMasterlist, getCompetitionTemplate, getCompetitionTemplates,
-  publishCompetitionOverview, runCompetitionAction, updateCompetitionTemplate,
+  getCompetitionListing, getCompetitionMasterlist, getCompetitionTemplate, getCompetitionTemplates,
+  publishCompetitionOverview, runCompetitionAction, updateCompetitionListing, updateCompetitionTemplate,
 } from "@/lib/backend"
 import { backendFailure, requireAdmin, requireUser } from "@/lib/route-helpers"
 
@@ -12,6 +12,8 @@ export async function GET(req: Request) {
   if (!auth.ok) return auth.response
   try {
     const params = new URL(req.url).searchParams
+    const listingId = params.get("listing_id")
+    if (listingId) return NextResponse.json(await getCompetitionListing(listingId))
     const templateId = params.get("template_id")
     if (templateId) return NextResponse.json(await getCompetitionTemplate(templateId))
     if (params.get("view") === "templates") return NextResponse.json(await getCompetitionTemplates())
@@ -55,14 +57,16 @@ export async function POST(req: Request) {
   }
 }
 
-async function writeTemplate(req: Request, write: (id: string, body: unknown) => Promise<unknown>) {
+async function writeCompetitionRecord(
+  req: Request, parameter: "listing_id" | "template_id", write: (id: string, body: unknown) => Promise<unknown>,
+) {
   const auth = await requireAdmin()
   if (!auth.ok) return NextResponse.json(
     { error: auth.response.status === 401 ? "Sign in to continue." : "Only admins can manage competitions." },
     { status: auth.response.status },
   )
-  const id = new URL(req.url).searchParams.get("template_id")
-  if (!id) return NextResponse.json({ error: "Choose a competition template." }, { status: 400 })
+  const id = new URL(req.url).searchParams.get(parameter)
+  if (!id) return NextResponse.json({ error: "Choose a competition record." }, { status: 400 })
   let body: unknown
   try {
     body = await req.json()
@@ -77,9 +81,12 @@ async function writeTemplate(req: Request, write: (id: string, body: unknown) =>
 }
 
 export async function PATCH(req: Request) {
-  return writeTemplate(req, updateCompetitionTemplate)
+  if (new URL(req.url).searchParams.has("listing_id")) {
+    return writeCompetitionRecord(req, "listing_id", updateCompetitionListing)
+  }
+  return writeCompetitionRecord(req, "template_id", updateCompetitionTemplate)
 }
 
 export async function PUT(req: Request) {
-  return writeTemplate(req, publishCompetitionOverview)
+  return writeCompetitionRecord(req, "template_id", publishCompetitionOverview)
 }

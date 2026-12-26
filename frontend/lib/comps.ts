@@ -1,7 +1,5 @@
-export interface ListingDraft {
+export interface CompetitionListingFields {
   name: string
-  official_url: string
-  region_code?: string | null
   description?: string | null
   primary_domain?: string | null
   secondary_domains_raw?: string | null
@@ -15,8 +13,11 @@ export interface ListingDraft {
   team_raw?: string | null
   minimum_project_stage?: string | null
   registration_status?: string | null
+  registration_text?: string | null
   registration_opens_text?: string | null
+  registration_opens_date?: string | null
   registration_deadline_text?: string | null
+  registration_deadline_date?: string | null
   submission_type?: string | null
   submission_details?: string | null
   verification_confidence?: string | null
@@ -25,6 +26,11 @@ export interface ListingDraft {
   complexity?: number | null
   time_investment?: number | null
   difficulty?: "EASY" | "MEDIUM" | "HARD" | null
+}
+
+export interface ListingDraft extends CompetitionListingFields {
+  official_url: string
+  region_code?: string | null
 }
 
 export interface CompetitionListing {
@@ -37,6 +43,11 @@ export interface CompetitionListing {
   current: boolean
   matched_by: string
   masterlist_index_status: "pending" | "indexed" | null
+}
+
+export interface CompetitionListingDetail extends CompetitionListingFields, Omit<CompetitionListing, "matched_by" | "cycle"> {
+  official_urls: string[]
+  updated_at: string
 }
 
 export interface CompetitionTemplate {
@@ -175,6 +186,18 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function fetchCompetitionMasterlist(): Promise<CompetitionRow[]> {
   return api("/api/comps")
+}
+
+export function fetchCompetitionListing(id: string): Promise<CompetitionListingDetail> {
+  return api(`/api/comps?listing_id=${encodeURIComponent(id)}`)
+}
+
+export function saveCompetitionListing(id: string, updatedAt: string, fields: Partial<CompetitionListingFields> & { official_urls?: string[] }) {
+  return api<CompetitionListingDetail>(`/api/comps?listing_id=${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...fields, updated_at: updatedAt }),
+  })
 }
 
 export function fetchCompetitionTemplates(): Promise<CompetitionTemplate[]> {

@@ -1,7 +1,7 @@
 "use client"
 
-import { Fragment, useState } from "react"
-import { ChevronDown, ChevronRight, ExternalLink, Plus, Search } from "lucide-react"
+import { useState } from "react"
+import { ExternalLink, Plus, Search } from "lucide-react"
 import useSWR, { useSWRConfig } from "swr"
 import { toast } from "sonner"
 import { useCanSendActions } from "@/components/auth/auth-provider"
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CompetitionDialog } from "./competition-dialog"
+import { CompetitionRecordDialog } from "./competition-record-dialog"
 import { CompetitionTemplateDialog, CompetitionTemplates } from "./competition-templates"
 import {
   changeCompetitionTemplate, competitionAction, fetchCompetitionMasterlist, isLinked, templateNeedsSections, templateStatus, websiteHref,
@@ -63,7 +64,7 @@ function TemplateStatus({ row }: { row: CompetitionRow }) {
   )
 }
 
-function CompetitionDetails({ row, canManage, busy, onSelect, onViewTemplate, onRetryIndex, onToggleTemplate }: {
+function LinkedCompetitionRecords({ row, canManage, busy, onSelect, onViewTemplate, onRetryIndex, onToggleTemplate }: {
   row: CompetitionRow
   canManage: boolean
   busy: boolean
@@ -74,7 +75,7 @@ function CompetitionDetails({ row, canManage, busy, onSelect, onViewTemplate, on
 }) {
   const website = websiteHref(row.source.official_url)
   return (
-    <div className="grid gap-5 p-4 md:grid-cols-2">
+    <div className="grid gap-5 md:grid-cols-2">
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Cosmic listings</h3>
         {row.listings.length === 0 && <p className="text-sm text-muted-foreground">No listing matches this entry.</p>}
@@ -159,11 +160,12 @@ export function CompetitionsView() {
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<(typeof filters)[number]["value"]>("all")
   const [page, setPage] = useState(0)
-  const [expanded, setExpanded] = useState<string | null>(null)
+  const [details, setDetails] = useState<CompetitionRow | null>(null)
   const [target, setTarget] = useState<CompetitionTarget | null>(null)
   const [template, setTemplate] = useState<CompetitionTemplate | null>(null)
   const [busy, setBusy] = useState(false)
   const rows = data ?? []
+  const linkedRecords = details ? rows.find((row) => row.key === details.key) ?? details : null
   const search = query.trim().toLowerCase()
   const visible = rows.filter((row) => {
     const text = [row.source.name, row.source.cycle, row.source.official_url,
@@ -279,34 +281,20 @@ export function CompetitionsView() {
                   </TableHeader>
                   <TableBody>
                     {visible.slice(start, start + PAGE_SIZE).map((row) => (
-                      <Fragment key={row.key}>
-                        <TableRow>
-                          <TableCell className="min-w-48 whitespace-normal">
-                            <p className="font-medium">{row.source.name}</p>
-                            {row.source.cycle && <p className="mt-0.5 text-xs text-muted-foreground">{row.source.cycle}</p>}
-                          </TableCell>
-                          <TableCell><ListingStatus listings={row.listings} /></TableCell>
-                          <TableCell><TemplateStatus row={row} /></TableCell>
-                          <TableCell className="text-right">
-                            <Button variant="ghost" size="sm" aria-expanded={expanded === row.key}
-                              aria-controls={`competition-details-${row.key}`}
-                              aria-label={`${expanded === row.key ? "Close" : "View"} details for ${row.source.name}`}
-                              onClick={() => setExpanded(expanded === row.key ? null : row.key)}>
-                              Details {expanded === row.key ? <ChevronDown /> : <ChevronRight />}
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                        {expanded === row.key && (
-                          <TableRow id={`competition-details-${row.key}`} className="bg-muted/25">
-                            <TableCell colSpan={4} className="whitespace-normal p-0">
-                              <CompetitionDetails row={row} canManage={canManage} busy={busy}
-                                onSelect={setTarget} onViewTemplate={setTemplate}
-                                onRetryIndex={(listing) => void retryIndex(listing)}
-                                onToggleTemplate={(item) => void toggleTemplate(item)} />
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </Fragment>
+                      <TableRow key={row.key}>
+                        <TableCell className="min-w-48 whitespace-normal">
+                          <p className="font-medium">{row.source.name}</p>
+                          {row.source.cycle && <p className="mt-0.5 text-xs text-muted-foreground">{row.source.cycle}</p>}
+                        </TableCell>
+                        <TableCell><ListingStatus listings={row.listings} /></TableCell>
+                        <TableCell><TemplateStatus row={row} /></TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="sm" aria-label={`View details for ${row.source.name}`}
+                            onClick={() => setDetails(row)}>
+                            View details
+                          </Button>
+                        </TableCell>
+                      </TableRow>
                     ))}
                     {visible.length === 0 && <TableRow><TableCell colSpan={4} className="p-5 text-muted-foreground">No competitions match this filter.</TableCell></TableRow>}
                   </TableBody>
@@ -328,6 +316,16 @@ export function CompetitionsView() {
           <CompetitionTemplates onView={setTemplate} onToggle={(item) => void toggleTemplate(item)} canManage={canManage} busy={busy} />
         </TabsContent>
       </Tabs>
+      {details && linkedRecords && (
+        <CompetitionRecordDialog row={details} canManage={canManage} onClose={() => setDetails(null)}
+          onSaved={() => void refreshTemplates()} relatedRecords={
+            <LinkedCompetitionRecords row={linkedRecords} canManage={canManage} busy={busy}
+              onSelect={(item) => { setDetails(null); setTarget(item) }}
+              onViewTemplate={(item) => { setDetails(null); setTemplate(item) }}
+              onRetryIndex={(listing) => void retryIndex(listing)}
+              onToggleTemplate={(item) => void toggleTemplate(item)} />
+          } />
+      )}
       {template && <CompetitionTemplateDialog template={template} onClose={() => setTemplate(null)}
         canManage={canManage} onSaved={refreshTemplates} />}
       {target && (

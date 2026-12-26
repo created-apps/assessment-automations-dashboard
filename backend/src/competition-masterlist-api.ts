@@ -23,6 +23,28 @@ competitionMasterlistApi.get('/', async (_req, res) => {
   }
 });
 
+competitionMasterlistApi.get('/listings/:id', async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) return res.status(422).json({ error: 'Choose a valid competition listing.' });
+  try {
+    return res.json(await cosmicRequest(`${PREFIX}/listings/${id.data}`));
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+competitionMasterlistApi.patch('/listings/:id', async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) return res.status(422).json({ error: 'Choose a valid competition listing.' });
+  try {
+    return res.json(await cosmicRequest(`${PREFIX}/listings/${id.data}`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req.body),
+    }));
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
 competitionMasterlistApi.get('/templates', async (_req, res) => {
   try {
     return res.json(await cosmicRequest(`${PREFIX}/templates`));
